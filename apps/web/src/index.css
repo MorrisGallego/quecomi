@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: light-dark(#f7f6f2, #1c1c1a);
+  --color-card: light-dark(#ffffff, #262624);
+  --color-ink: light-dark(#1f1e1d, #f0eee6);
+  --color-ink-muted: light-dark(#6b6a65, #a3a19a);
+  --color-line: light-dark(#e5e3dc, #3a3936);
+  --color-ok: light-dark(#3b6d11, #97c459);
+  --color-warn: light-dark(#854f0b, #ef9f27);
+  --color-accent: light-dark(#185fa5, #85b7eb);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
