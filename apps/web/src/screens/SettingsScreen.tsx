@@ -13,6 +13,7 @@ import {
   updateSettings,
 } from '../db/repo';
 import { useNow } from '../lib/useToday';
+import { BackupSection } from './BackupSection';
 import { InstallSection } from './InstallSection';
 
 export function SettingsScreen() {
@@ -110,6 +111,7 @@ export function SettingsScreen() {
 
       <InstallSection />
       <StorageSection />
+      <BackupSection />
       <Outlet />
     </>
   );

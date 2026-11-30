@@ -1,0 +1,287 @@
+import { addDays } from '@diet/shared';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Download, Dumbbell, Eye, FileText, LoaderCircle, Share2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { Switch } from '../components/Switch';
+import { useDb } from '../db/DbContext';
+import { canShareFile, downloadFile, shareFile } from '../lib/files';
+import { parseLocalDate } from '../lib/format';
+import { periodLabel, photoToPdfImage, renderReportPdf } from '../lib/pdf';
+import {
+  buildReport,
+  DEFAULT_REPORT_OPTIONS,
+  type ReportOptions,
+  reportFileName,
+} from '../lib/report';
+import { useNow } from '../lib/useToday';
+
+type Preset = 'week' | 'twoWeeks' | 'month' | 'custom';
+
+const PRESETS: { id: Preset; label: string }[] = [
+  { id: 'week', label: '7 días' },
+  { id: 'twoWeeks', label: '14 días' },
+  { id: 'month', label: '30 días' },
+  { id: 'custom', label: 'Fechas' },
+];
+
+const PRESET_DAYS: Record<Exclude<Preset, 'custom'>, number> = { week: 7, twoWeeks: 14, month: 30 };
+const MAX_DAYS = 92;
+
+const OPTION_LABELS: { key: keyof ReportOptions; label: string }[] = [
+  { key: 'photos', label: 'Fotos' },
+  { key: 'exercise', label: 'Ejercicio y gimnasio' },
+  { key: 'wellbeing', label: 'Estrés y trabajo' },
+  { key: 'notes', label: 'Notas del día' },
+];
+
+const dayShort = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric' });
+
+export function ExportScreen() {
+  const db = useDb();
+  const { today } = useNow();
+  const fromId = useId();
+  const toId = useId();
+
+  const [preset, setPreset] = useState<Preset>('week');
+  const [custom, setCustom] = useState({ from: addDays(today, -6), to: today });
+  const [options, setOptions] = useState(DEFAULT_REPORT_OPTIONS);
+  const [pdf, setPdf] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const { from, to, rangeError } = useMemo(() => {
+    if (preset !== 'custom') {
+      return { from: addDays(today, -(PRESET_DAYS[preset] - 1)), to: today, rangeError: '' };
+    }
+    const { from, to } = custom;
+    if (!from || !to) return { from, to, rangeError: 'Elige las dos fechas.' };
+    if (from > to) return { from, to, rangeError: 'La fecha de inicio va después de la de fin.' };
+    if (to > today) return { from, to, rangeError: 'No se pueden incluir días futuros.' };
+    const days = Math.round(
+      (parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) / 86_400_000,
+    );
+    if (days + 1 > MAX_DAYS) return { from, to, rangeError: `Máximo ${MAX_DAYS} días.` };
+    return { from, to, rangeError: '' };
+  }, [preset, custom, today]);
+
+  const report = useLiveQuery(
+    async () => (rangeError ? null : buildReport(db, from, to, options)),
+    [db, from, to, options, rangeError],
+  );
+
+  // Cualquier cambio invalida el PDF ya generado.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reiniciar al cambiar la selección
+  useEffect(() => {
+    setPdf(null);
+    setError('');
+  }, [from, to, options]);
+
+  const generate = async () => {
+    if (!report) return;
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await renderReportPdf(report, async (id) => {
+        const photo = await db.photos.get(id);
+        return photo && !photo.deleted ? photoToPdfImage(photo.blob) : null;
+      });
+      setPdf(new File([blob], reportFileName(report), { type: 'application/pdf' }));
+    } catch (err) {
+      console.error(err);
+      setError('No se pudo generar el PDF. Prueba sin fotos o con menos días.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const share = async () => {
+    if (!pdf) return;
+    try {
+      await shareFile(pdf, `Diario de comidas · ${periodLabel(from, to)}`);
+    } catch {
+      setError('No se pudo compartir. Descárgalo y envíalo desde tus archivos.');
+    }
+  };
+
+  const t = report?.totals;
+
+  return (
+    <>
+      <h1 className="mb-4 text-xl font-medium">Exportar</h1>
+
+      <section aria-labelledby="period-title" className="rounded-xl border border-line bg-card p-3">
+        <h2 id="period-title" className="mb-2 text-sm text-ink-muted">
+          Periodo
+        </h2>
+        <fieldset aria-labelledby="period-title" className="grid grid-cols-4 gap-1.5">
+          {PRESETS.map((p) => (
+            <label
+              key={p.id}
+              className={`relative flex h-9 cursor-pointer items-center justify-center rounded-lg border text-sm has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+                preset === p.id ? 'border-accent bg-accent-bg text-accent' : 'border-line'
+              }`}
+            >
+              <input
+                type="radio"
+                name="period"
+                value={p.id}
+                checked={preset === p.id}
+                onChange={() => setPreset(p.id)}
+                className="sr-only"
+              />
+              {p.label}
+            </label>
+          ))}
+        </fieldset>
+
+        {preset === 'custom' && (
+          <div className="mt-3 flex gap-2">
+            <label htmlFor={fromId} className="flex-1 text-xs text-ink-muted">
+              Desde
+              <input
+                id={fromId}
+                type="date"
+                value={custom.from}
+                max={today}
+                onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))}
+                className="mt-1 h-10 w-full rounded-lg border border-line bg-page px-2 text-sm text-ink"
+              />
+            </label>
+            <label htmlFor={toId} className="flex-1 text-xs text-ink-muted">
+              Hasta
+              <input
+                id={toId}
+                type="date"
+                value={custom.to}
+                max={today}
+                onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))}
+                className="mt-1 h-10 w-full rounded-lg border border-line bg-page px-2 text-sm text-ink"
+              />
+            </label>
+          </div>
+        )}
+
+        <p className="mt-3 text-sm first-letter:uppercase" aria-live="polite">
+          {rangeError ? (
+            <span role="alert" className="text-danger">
+              {rangeError}
+            </span>
+          ) : t ? (
+            <>
+              {periodLabel(from, to)} ·{' '}
+              <span className="text-ink-muted">
+                {t.meals} de {t.expected} comidas · {t.photos} {t.photos === 1 ? 'foto' : 'fotos'}
+              </span>
+            </>
+          ) : (
+            ' '
+          )}
+        </p>
+
+        <div className="mt-2 divide-y divide-line border-t border-line">
+          {OPTION_LABELS.map(({ key, label }) => (
+            <div key={key} className="flex items-center justify-between py-2.5">
+              <span className="text-sm">Incluir {label.toLowerCase()}</span>
+              <Switch
+                label={`Incluir ${label.toLowerCase()}`}
+                checked={options[key]}
+                onChange={(v) => setOptions((o) => ({ ...o, [key]: v }))}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {report && report.days.length > 0 && (
+        <section aria-labelledby="preview-title" className="mt-4">
+          <h2 id="preview-title" className="mb-2 text-sm text-ink-muted">
+            Resumen por día
+          </h2>
+          <ul className="flex flex-wrap gap-1.5">
+            {report.days.map((d) => (
+              <li
+                key={d.date}
+                className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs ${
+                  d.total && d.done === d.total
+                    ? 'border-ok/40 bg-ok-bg text-ok'
+                    : d.done
+                      ? 'border-warn/40 bg-warn-bg text-warn'
+                      : 'border-line text-ink-muted'
+                }`}
+              >
+                <span>{dayShort.format(parseLocalDate(d.date))}</span>
+                <span className="tabular-nums">
+                  {d.done}/{d.total}
+                </span>
+                {d.gym && <Dumbbell size={12} aria-label="gimnasio" />}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="mt-5 flex flex-col gap-2">
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        {!pdf ? (
+          <button
+            type="button"
+            onClick={generate}
+            disabled={!report || busy}
+            className="flex h-12 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-on-primary disabled:opacity-50"
+          >
+            {busy ? (
+              <>
+                <LoaderCircle size={18} className="animate-spin" aria-hidden /> Generando PDF…
+              </>
+            ) : (
+              <>
+                <FileText size={18} aria-hidden /> Generar PDF
+              </>
+            )}
+          </button>
+        ) : (
+          <>
+            <p className="flex items-center gap-2 text-sm text-ok">
+              <FileText size={16} aria-hidden /> {pdf.name} ·{' '}
+              {Math.max(1, Math.round(pdf.size / 1024))} KB
+            </p>
+            <div className="flex gap-2">
+              {canShareFile(pdf) && (
+                <button
+                  type="button"
+                  onClick={share}
+                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-on-primary"
+                >
+                  <Share2 size={18} aria-hidden /> Compartir
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => downloadFile(pdf)}
+                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-line font-medium active:bg-neutral-bg"
+              >
+                <Download size={18} aria-hidden /> Descargar
+              </button>
+              <button
+                type="button"
+                aria-label="Ver PDF"
+                onClick={() => {
+                  const url = URL.createObjectURL(pdf);
+                  window.open(url, '_blank', 'noopener');
+                  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                }}
+                className="flex h-12 w-12 items-center justify-center rounded-lg border border-line active:bg-neutral-bg"
+              >
+                <Eye size={18} />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+}

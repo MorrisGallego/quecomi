@@ -52,6 +52,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // Módulos opcionales de jsPDF (HTML/SVG a PDF) que la app no usa: no se precachean.
+        globIgnores: [
+          '**/assets/html2canvas-*.js',
+          '**/assets/purify.es-*.js',
+          '**/assets/index.es-*.js',
+        ],
         // SPA: cualquier ruta de navegación se sirve desde el index.html en caché.
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//],
