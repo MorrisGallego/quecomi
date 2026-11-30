@@ -1,40 +1,35 @@
-import { useState } from 'react';
+import { toLocalDate } from '@diet/shared';
+import { createBrowserRouter, Navigate, type RouteObject, RouterProvider } from 'react-router';
+import { Layout } from './components/Layout';
+import { DayScreen } from './screens/DayScreen';
+import { MealEditor } from './screens/MealEditor';
+import { Placeholder } from './screens/Placeholder';
 
-export type Tab = 'hoy' | 'historial' | 'exportar' | 'ajustes';
-
-const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
-  { id: 'hoy', label: 'Hoy' },
-  { id: 'historial', label: 'Historial' },
-  { id: 'exportar', label: 'Exportar' },
-  { id: 'ajustes', label: 'Ajustes' },
+export const routes: RouteObject[] = [
+  {
+    path: '/',
+    element: <Layout />,
+    children: [
+      { index: true, element: <TodayRedirect /> },
+      {
+        path: 'dia/:date',
+        element: <DayScreen />,
+        children: [{ path: 'comida/:slotId', element: <MealEditor /> }],
+      },
+      { path: 'historial', element: <Placeholder title="Historial" /> },
+      { path: 'exportar', element: <Placeholder title="Exportar" /> },
+      { path: 'ajustes', element: <Placeholder title="Ajustes" /> },
+      { path: '*', element: <TodayRedirect /> },
+    ],
+  },
 ];
 
-export function App() {
-  const [tab, setTab] = useState<Tab>('hoy');
-  const current = TABS.find((t) => t.id === tab);
+function TodayRedirect() {
+  return <Navigate to={`/dia/${toLocalDate(new Date())}`} replace />;
+}
 
-  return (
-    <div className="mx-auto flex h-full max-w-md flex-col">
-      <main className="flex-1 overflow-y-auto px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <h1 className="text-xl font-medium">{current?.label}</h1>
-        <p className="mt-2 text-sm text-ink-muted">Pantalla en construcción.</p>
-      </main>
-      <nav
-        aria-label="Navegación principal"
-        className="flex border-t border-line bg-card pb-[env(safe-area-inset-bottom)]"
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            aria-current={tab === t.id ? 'page' : undefined}
-            onClick={() => setTab(t.id)}
-            className={`flex-1 py-3 text-xs ${tab === t.id ? 'text-accent' : 'text-ink-muted'}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
-    </div>
-  );
+const router = createBrowserRouter(routes);
+
+export function App() {
+  return <RouterProvider router={router} />;
 }

@@ -7,8 +7,15 @@
   --color-ink-muted: light-dark(#6b6a65, #a3a19a);
   --color-line: light-dark(#e5e3dc, #3a3936);
   --color-ok: light-dark(#3b6d11, #97c459);
+  --color-ok-bg: light-dark(#eaf3de, #27500a);
   --color-warn: light-dark(#854f0b, #ef9f27);
+  --color-warn-bg: light-dark(#faeeda, #633806);
+  --color-danger: light-dark(#a32d2d, #f09595);
   --color-accent: light-dark(#185fa5, #85b7eb);
+  --color-accent-bg: light-dark(#e6f1fb, #0c447c);
+  --color-neutral-bg: light-dark(#efede6, #33322f);
+  --color-primary: light-dark(#1f1e1d, #f0eee6);
+  --color-on-primary: light-dark(#ffffff, #1c1c1a);
 }
 
 :root {
