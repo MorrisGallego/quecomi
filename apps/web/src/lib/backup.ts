@@ -181,11 +181,16 @@ export async function importBackup(db: DietDB, backup: Backup): Promise<ImportRe
 
   await db.transaction(
     'rw',
-    [db.slots, db.entries, db.dayLogs, db.photos, db.settings],
+    [db.slots, db.entries, db.dayLogs, db.photos, db.settings, db.account],
     async () => {
       // En un dispositivo recién instalado (sin registros), las comidas por defecto
       // se sustituyen por las de la copia para no duplicarlas.
-      if (backup.slots.length && (await db.entries.count()) === 0) {
+      // Con sincronización activa no se borra nada (ya estaría en el servidor).
+      if (
+        backup.slots.length &&
+        (await db.entries.count()) === 0 &&
+        !(await db.account.get('me'))
+      ) {
         const keep = new Set(backup.slots.map((s) => s.id));
         const local = await db.slots.toArray();
         await db.slots.bulkDelete(local.filter((s) => !keep.has(s.id)).map((s) => s.id));

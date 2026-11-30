@@ -17,6 +17,9 @@
         "@diet/shared": "workspace:*",
         "hono": "^4.13.23",
       },
+      "devDependencies": {
+        "@diet/crypto": "workspace:*",
+      },
     },
     "apps/web": {
       "name": "@diet/web",

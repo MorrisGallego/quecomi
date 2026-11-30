@@ -1,4 +1,4 @@
-import { buf, fromBase64Url, randomBytes, toBase64Url, wipe } from './encoding';
+import { buf, fromBase64Url, randomBytes, toBase64Url, utf8, wipe } from './encoding';
 import { open, seal } from './envelope';
 import { DecryptError, InvalidRecoveryKeyError, WrongPasswordError } from './errors';
 import {
@@ -15,11 +15,12 @@ import { formatRecoveryKey, parseRecoveryKey, RECOVERY_SECRET_LEN } from './reco
 /*
  * Esquema de claves (zero-knowledge):
  *
- *   contraseña ─Argon2id(sal)→ maestra ─HKDF("auth")→ authKey      → servidor (que guarda Argon2id(authKey))
+ *   contraseña ─Argon2id(sal)→ maestra ─HKDF("auth")→ authKey      → servidor (que guarda SHA-256(authKey))
  *                                      └HKDF("kek")─→ KEK           → nunca sale del dispositivo
  *   recuperación (32 B) ─HKDF("recovery-auth")→ recoveryAuthKey     → servidor (hash)
  *                       └HKDF("recovery-kek")─→ KEK de recuperación
  *   DEK (32 B aleatorios) cifrada con cada KEK → wrappedDek / wrappedDekRecovery → servidor
+ *   DEK ─HKDF("record-id")→ idKey (HMAC): identificadores opacos para el servidor
  *
  * El servidor solo recibe sal, parámetros, authKeys y DEK envueltas: sin la
  * contraseña o la clave de recuperación no puede obtener la DEK.
@@ -52,12 +53,36 @@ export interface NewAccount {
   recoveryKey: string;
   /** DEK lista para usar (no exportable). */
   dek: CryptoKey;
+  /** Clave HMAC para identificadores opacos (no exportable). */
+  idKey: CryptoKey;
+}
+
+/** Claves de datos en memoria (o guardadas como CryptoKey no exportables). */
+export interface DataKeys {
+  dek: CryptoKey;
+  idKey: CryptoKey;
 }
 
 interface Options {
   kdf?: KdfParams;
   /** Solo para tests: permite parámetros Argon2 bajos. */
   allowWeakKdf?: boolean;
+}
+
+/** Deriva la DEK (AES-GCM) y la idKey (HMAC) a partir de los bytes de la DEK. */
+export async function dataKeys(raw: Uint8Array): Promise<DataKeys> {
+  const base = await crypto.subtle.importKey('raw', buf(raw), 'HKDF', false, ['deriveKey']);
+  const [dek, idKey] = await Promise.all([
+    importDek(raw),
+    crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: new ArrayBuffer(0), info: buf(utf8(INFO.recordId)) },
+      base,
+      { name: 'HMAC', hash: 'SHA-256', length: 256 },
+      false,
+      ['sign'],
+    ),
+  ]);
+  return { dek, idKey };
 }
 
 /** Importa los bytes de la DEK como clave AES-GCM. Por defecto no exportable. */
@@ -101,10 +126,10 @@ export async function createAccount(password: string, opts: Options = {}): Promi
       passwordKeys(password, salt, kdf, opts),
       recoveryKeys(recoverySecret),
     ]);
-    const [wrappedDek, wrappedDekRecovery, dek, recoveryKey] = await Promise.all([
+    const [wrappedDek, wrappedDekRecovery, keys, recoveryKey] = await Promise.all([
       seal(pw.kek, dekRaw, DEK_CONTEXT),
       seal(rec.kek, dekRaw, DEK_CONTEXT),
-      importDek(dekRaw),
+      dataKeys(dekRaw),
       formatRecoveryKey(recoverySecret),
     ]);
     return {
@@ -116,7 +141,7 @@ export async function createAccount(password: string, opts: Options = {}): Promi
       },
       auth: { authKey: toBase64Url(pw.authKey), recoveryAuthKey: toBase64Url(rec.recoveryAuthKey) },
       recoveryKey,
-      dek,
+      ...keys,
     };
   } finally {
     wipe(dekRaw);
@@ -147,7 +172,7 @@ export async function unlockWithPassword(
   password: string,
   bundle: KeyBundle,
   opts: Options = {},
-): Promise<{ dek: CryptoKey; authKey: string }> {
+): Promise<DataKeys & { authKey: string }> {
   const { authKey, kek } = await passwordKeys(
     password,
     fromBase64Url(bundle.salt),
@@ -162,7 +187,7 @@ export async function unlockWithPassword(
     throw err;
   }
   try {
-    return { dek: await importDek(raw), authKey: toBase64Url(authKey) };
+    return { ...(await dataKeys(raw)), authKey: toBase64Url(authKey) };
   } finally {
     wipe(raw);
   }
@@ -208,7 +233,7 @@ export async function resetPasswordWithRecovery(
   newPassword: string,
   bundle: KeyBundle,
   opts: Options = {},
-): Promise<{ bundle: KeyBundle; authKey: string; dek: CryptoKey }> {
+): Promise<DataKeys & { bundle: KeyBundle; authKey: string }> {
   const secret = await parseRecoveryKey(recoveryKey);
   let raw: Uint8Array;
   try {
@@ -222,9 +247,9 @@ export async function resetPasswordWithRecovery(
   } finally {
     wipe(secret);
   }
-  const dek = await importDek(raw);
+  const keys = await dataKeys(raw);
   const next = await rewrapWithPassword(raw, newPassword, bundle, opts);
-  return { ...next, dek };
+  return { ...next, ...keys };
 }
 
 async function rewrapWithPassword(
@@ -246,4 +271,10 @@ async function rewrapWithPassword(
   } finally {
     wipe(raw);
   }
+}
+
+/** Identificador opaco para el servidor: HMAC-SHA256(idKey, nombre local), 128 bits en base64url. */
+export async function opaqueId(idKey: CryptoKey, name: string): Promise<string> {
+  const mac = await crypto.subtle.sign('HMAC', idKey, buf(utf8(name)));
+  return toBase64Url(new Uint8Array(mac).subarray(0, 16));
 }

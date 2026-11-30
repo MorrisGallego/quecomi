@@ -83,7 +83,7 @@ SyncState    { lastServerRev, dirty ids, deviceId }
 
 ```
 password ──Argon2id(salt, m=64MB, t=3)──► masterKey (32 B)
-masterKey ──HKDF("auth")──► authKey   → se envía al servidor (que solo guarda Argon2id(authKey))
+masterKey ──HKDF("auth")──► authKey   → se envía al servidor (que solo guarda SHA-256(authKey))
 masterKey ──HKDF("enc")───► KEK       → nunca sale del dispositivo
 DEK (aleatoria, 256 bits) ── cifrada con KEK ──► wrappedDEK  → se guarda en el servidor
 ```
@@ -124,16 +124,24 @@ Usuario único con varios dispositivos, así que basta un modelo sencillo de reg
 ### API del servidor
 
 ```
-POST /auth/prelogin   {username}            → {salt, kdfParams}
-POST /auth/register   {username, salt, authKeyHash-input, wrappedDEK, wrappedDEKRecovery}
-POST /auth/login      {username, authKey}   → {token, wrappedDEK}
-POST /auth/change-password
-GET  /sync?since=N    → {records[], rev}
-POST /sync            {records[]}           → {rev}
-PUT  /blobs/:id  GET /blobs/:id  DELETE /blobs/:id
-POST /push/subscribe  {subscription, schedule[], timezone}
-DELETE /account       (borrado total)
+POST /api/auth/prelogin          {username}                        → {kdf, salt}  (sal señuelo si no existe)
+POST /api/auth/register          {username, authKey, recoveryAuthKey, bundle} → {token, bundle}
+POST /api/auth/login             {username, authKey}               → {token, bundle}
+POST /api/auth/logout
+POST /api/auth/change-password   {authKey, newAuthKey, kdf, salt, wrappedDek}
+POST /api/auth/recovery-bundle   {username, recoveryAuthKey}       → {bundle}
+POST /api/auth/recover           {username, recoveryAuthKey, newAuthKey, kdf, salt, wrappedDek} → {token, bundle}
+POST /api/account/delete         {authKey}
+GET  /api/sync?since=N           → {records[{id, rev, data}], rev, more}   (páginas de 500)
+POST /api/sync                   {records[{id, data}]}             → {rev}  (máx. 200)
+PUT|GET|DELETE /api/blobs/:id    (fotos cifradas, máx. 4 MiB)
+GET  /api/account                → {username, rev, usedBytes, quotaBytes}
+POST /api/push/subscribe         (fase 7)
 ```
+
+- El servidor guarda **SHA-256** de `authKey` y `recoveryAuthKey` (no Argon2id): ya son claves de 256 bits derivadas con Argon2id en el dispositivo, así que un hash rápido no facilita ataques de diccionario y evita que el login sea un vector de DoS.
+- Los identificadores de registros y fotos son **HMAC(idKey, nombre local)** con una `idKey` derivada de la DEK: el servidor no ve tipos, fechas ni ids locales.
+- Límite de intentos en las rutas de autenticación, sesiones con caducidad deslizante (90 días) guardadas como SHA-256 del token, cuota por cuenta y registro de peticiones sin cuerpos.
 
 ---
 
@@ -179,7 +187,7 @@ Navegación inferior: **Hoy · Historial · Exportar · Ajustes**.
 | **3. PWA**                 | Manifest, iconos, SW con precache, prompt de instalación, `storage.persist`, aviso de actualización ✅                              | Instalable; funciona en modo avión; Lighthouse PWA ✓                                               |
 | **4. Exportar**            | Informe imprimible/PDF con fotos, Web Share, copia de seguridad local ✅                                                            | La nutricionista recibe un PDF legible de la semana                                                |
 | **5. Cripto**              | Módulo `crypto` (KDF, envolver/desenvolver la DEK, cifrar/descifrar registros y blobs) con tests de vectores ✅                     | 100 % de cobertura en el módulo; ningún texto en claro sale de él                                  |
-| **6. Servidor + sync**     | API Hono+SQLite, auth, endpoints de sync y blobs, motor de sync en el cliente, UI de cuenta                                         | Dos dispositivos convergen; la BD del servidor solo contiene datos cifrados (test que lo verifica) |
+| **6. Servidor + sync**     | API Hono+SQLite, auth, endpoints de sync y blobs, motor de sync en el cliente, UI de cuenta ✅                                      | Dos dispositivos convergen; la BD del servidor solo contiene datos cifrados (test que lo verifica) |
 | **7. Notificaciones**      | VAPID, suscripción, programador en el servidor (cron cada minuto por zona horaria), SW que compone el texto, cancelación por franja | Llegan avisos en Android e iOS instalado con la app cerrada                                        |
 | **8. Pulido y despliegue** | Docker + Caddy, rate limiting, CSP estricta, recuperación de cuenta, E2E con Playwright (viewport móvil), accesibilidad             | Desplegado en el dominio con HTTPS                                                                 |
 

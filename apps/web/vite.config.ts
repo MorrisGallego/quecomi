@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 const BG = '#f7f6f2';
+/** Servidor de sincronización en desarrollo (`bun run dev:server`). */
+const API_TARGET = process.env.API_TARGET ?? 'http://localhost:8787';
 
 export default defineConfig({
   plugins: [
@@ -70,11 +72,13 @@ export default defineConfig({
     host: true,
     port: 5180,
     strictPort: true,
+    proxy: { '/api': API_TARGET },
   },
   preview: {
     host: true,
     port: 5181,
     strictPort: true,
+    proxy: { '/api': API_TARGET },
   },
   test: {
     environment: 'jsdom',

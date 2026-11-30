@@ -70,6 +70,7 @@ export const INFO = {
   recoveryAuth: 'diet-tracker/recovery-auth/v1',
   recoveryKek: 'diet-tracker/recovery-kek/v1',
   backup: 'diet-tracker/backup/v1',
+  recordId: 'diet-tracker/record-id/v1',
 } as const;
 
 async function hkdfBase(ikm: Uint8Array): Promise<CryptoKey> {

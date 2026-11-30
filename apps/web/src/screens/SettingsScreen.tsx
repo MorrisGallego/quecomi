@@ -15,6 +15,7 @@ import {
 import { useNow } from '../lib/useToday';
 import { BackupSection } from './BackupSection';
 import { InstallSection } from './InstallSection';
+import { SyncSection } from './SyncSection';
 
 export function SettingsScreen() {
   const db = useDb();
@@ -103,12 +104,13 @@ export function SettingsScreen() {
             />
           </div>
           <p className="mt-1.5 px-1 text-xs text-ink-muted">
-            Los avisos llegarán cuando actives la sincronización con el servidor (próximamente). Tus
-            preferencias ya quedan guardadas.
+            Los avisos con la app cerrada llegarán en una próxima versión. Tus preferencias ya
+            quedan guardadas.
           </p>
         </section>
       )}
 
+      <SyncSection />
       <InstallSection />
       <StorageSection />
       <BackupSection />

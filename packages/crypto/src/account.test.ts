@@ -5,6 +5,7 @@ import {
   deriveAuthKey,
   deriveRecoveryAuthKey,
   type KeyBundle,
+  opaqueId,
   resetPasswordWithRecovery,
   unlockWithPassword,
 } from './account';
@@ -152,3 +153,20 @@ test('createAccount con parámetros por defecto (Argon2id 64 MiB) en un tiempo r
   console.log(`createAccount con Argon2id 64 MiB/3: ${Math.round(ms)} ms`);
   expect(ms).toBeLessThan(15_000);
 }, 20_000);
+
+describe('identificadores opacos', () => {
+  test('estables entre dispositivos de la misma cuenta y distintos entre cuentas', async () => {
+    const a = await createAccount(PW, opts);
+    const other = await unlockWithPassword(PW, a.bundle, opts);
+    const b = await createAccount(PW, opts);
+    const id1 = await opaqueId(a.idKey, 'entry:123');
+    expect(id1).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(await opaqueId(other.idKey, 'entry:123')).toBe(id1);
+    expect(await opaqueId(a.idKey, 'entry:124')).not.toBe(id1);
+    expect(await opaqueId(b.idKey, 'entry:123')).not.toBe(id1);
+    expect(id1).not.toContain('entry');
+    expect(a.idKey.extractable).toBe(false);
+    const reset = await resetPasswordWithRecovery(a.recoveryKey, 'x-nueva', a.bundle, opts);
+    expect(await opaqueId(reset.idKey, 'entry:123')).toBe(id1);
+  });
+});
