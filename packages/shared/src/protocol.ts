@@ -111,3 +111,49 @@ export const OPAQUE_ID_RE = /^[A-Za-z0-9_-]{16,64}$/;
 export function normalizeUsername(u: string): string {
   return u.trim().toLowerCase();
 }
+
+// ─── Notificaciones push ─────────────────────────────────────────────────────
+//
+// Los avisos no van ligados a la cuenta: cada dispositivo se registra aparte con
+// un secreto propio. El servidor solo conoce la suscripción del navegador, la zona
+// horaria y las horas de aviso, con claves aleatorias que no revelan qué comida es.
+
+export interface PushSubscriptionWire {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface PushScheduleItem {
+  /** Clave aleatoria del aviso (el dispositivo sabe a qué comida corresponde). */
+  key: string;
+  /** Hora local HH:mm. */
+  time: string;
+}
+
+export interface PushRegisterRequest {
+  subscription: PushSubscriptionWire;
+  timezone: string;
+  items: PushScheduleItem[];
+}
+
+export interface PushRegisterResponse {
+  deviceId: string;
+  secret: string;
+}
+
+export type PushUpdateRequest = PushRegisterRequest;
+
+export interface PushSkipRequest {
+  key: string;
+  /** Fecha local en la que ya no hace falta avisar. */
+  date: string;
+}
+
+/** Contenido (cifrado de extremo a extremo por Web Push) de cada aviso. */
+export interface PushPayload {
+  key: string;
+  date: string;
+  test?: boolean;
+}
+
+export const PUSH_LIMITS = { maxItems: 12, keyRe: /^[A-Za-z0-9_-]{8,32}$/ } as const;

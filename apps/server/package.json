@@ -12,9 +12,11 @@
   },
   "dependencies": {
     "@diet/shared": "workspace:*",
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
-    "@diet/crypto": "workspace:*"
+    "@diet/crypto": "workspace:*",
+    "@types/web-push": "^3.6.4"
   }
 }

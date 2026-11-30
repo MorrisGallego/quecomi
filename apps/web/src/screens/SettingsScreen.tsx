@@ -15,6 +15,7 @@ import {
 import { useNow } from '../lib/useToday';
 import { BackupSection } from './BackupSection';
 import { InstallSection } from './InstallSection';
+import { PushDeviceRow } from './PushDeviceRow';
 import { SyncSection } from './SyncSection';
 
 export function SettingsScreen() {
@@ -102,10 +103,11 @@ export function SettingsScreen() {
               disabled={!remindersOn}
               onChange={(endOfDayReminder) => patch({ endOfDayReminder })}
             />
+            <PushDeviceRow />
           </div>
           <p className="mt-1.5 px-1 text-xs text-ink-muted">
-            Los avisos con la app cerrada llegarán en una próxima versión. Tus preferencias ya
-            quedan guardadas.
+            El servidor solo conoce las horas de aviso, no a qué comida corresponden: el texto se
+            escribe en tu móvil. No hace falta tener cuenta.
           </p>
         </section>
       )}

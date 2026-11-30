@@ -160,6 +160,14 @@ Con la opción A:
 - El Service Worker, al recibirlo, consulta IndexedDB y compone el texto en local ("Aún no has registrado la Merienda" o "Te faltan 2 comidas hoy"). Si la comida ya está registrada, muestra un texto suave, porque iOS y Chrome exigen mostrar algo con cada push. Para evitarlo, cuando el cliente registra una comida avisa al servidor de que **cancele el ping de esa franja hoy** (eso revela que se registró algo, pero no qué).
 - Si no se usa la sincronización, se puede activar **solo** el servicio de push (sin cuenta de datos).
 
+Implementado así (fase 7):
+
+- Cada dispositivo se registra **aparte de la cuenta** (`POST /api/push/devices` → `deviceId` + secreto). El servidor no puede relacionar el horario con una cuenta de datos.
+- El horario solo lleva **claves aleatorias y horas** (`{key, time}`), ya con el retraso aplicado, y la zona horaria. Qué comida es cada clave solo lo sabe el dispositivo.
+- El programador revisa cada 30 s la hora local de cada dispositivo y envía `{key, date}` cifrado con Web Push (VAPID). Margen de 30 min para avisos atrasados; suscripciones caducadas (404/410) se borran.
+- Al registrar una comida, la app envía un **descarte** de esa clave para hoy (y del resumen si el día está completo).
+- El service worker (`src/sw.ts`, estrategia `injectManifest`) compone el texto con los datos locales y abre el editor de esa comida al tocar el aviso.
+
 ---
 
 ## 7. Pantallas (mobile-first)
@@ -179,17 +187,17 @@ Navegación inferior: **Hoy · Historial · Exportar · Ajustes**.
 
 ## 8. Fases de construcción
 
-| Fase                       | Entregable                                                                                                                          | Hecho cuando…                                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **0. Esqueleto**           | Monorepo Bun, Vite+React+TS, Tailwind, Biome, Vitest/bun test, CI básica ✅                                                         | `bun run dev` y los tests pasan                                                                    |
-| **1. Núcleo local**        | Esquema Dexie, pantalla Hoy, editor de comida con foto comprimida, registro diario ✅                                               | Se registra un día completo sin red                                                                |
-| **2. Configuración**       | CRUD de franjas, ajustes, indicador de progreso, historial y calendario ✅                                                          | Cambiar franjas se refleja en Hoy y en el historial                                                |
-| **3. PWA**                 | Manifest, iconos, SW con precache, prompt de instalación, `storage.persist`, aviso de actualización ✅                              | Instalable; funciona en modo avión; Lighthouse PWA ✓                                               |
-| **4. Exportar**            | Informe imprimible/PDF con fotos, Web Share, copia de seguridad local ✅                                                            | La nutricionista recibe un PDF legible de la semana                                                |
-| **5. Cripto**              | Módulo `crypto` (KDF, envolver/desenvolver la DEK, cifrar/descifrar registros y blobs) con tests de vectores ✅                     | 100 % de cobertura en el módulo; ningún texto en claro sale de él                                  |
-| **6. Servidor + sync**     | API Hono+SQLite, auth, endpoints de sync y blobs, motor de sync en el cliente, UI de cuenta ✅                                      | Dos dispositivos convergen; la BD del servidor solo contiene datos cifrados (test que lo verifica) |
-| **7. Notificaciones**      | VAPID, suscripción, programador en el servidor (cron cada minuto por zona horaria), SW que compone el texto, cancelación por franja | Llegan avisos en Android e iOS instalado con la app cerrada                                        |
-| **8. Pulido y despliegue** | Docker + Caddy, rate limiting, CSP estricta, recuperación de cuenta, E2E con Playwright (viewport móvil), accesibilidad             | Desplegado en el dominio con HTTPS                                                                 |
+| Fase                       | Entregable                                                                                                                             | Hecho cuando…                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **0. Esqueleto**           | Monorepo Bun, Vite+React+TS, Tailwind, Biome, Vitest/bun test, CI básica ✅                                                            | `bun run dev` y los tests pasan                                                                    |
+| **1. Núcleo local**        | Esquema Dexie, pantalla Hoy, editor de comida con foto comprimida, registro diario ✅                                                  | Se registra un día completo sin red                                                                |
+| **2. Configuración**       | CRUD de franjas, ajustes, indicador de progreso, historial y calendario ✅                                                             | Cambiar franjas se refleja en Hoy y en el historial                                                |
+| **3. PWA**                 | Manifest, iconos, SW con precache, prompt de instalación, `storage.persist`, aviso de actualización ✅                                 | Instalable; funciona en modo avión; Lighthouse PWA ✓                                               |
+| **4. Exportar**            | Informe imprimible/PDF con fotos, Web Share, copia de seguridad local ✅                                                               | La nutricionista recibe un PDF legible de la semana                                                |
+| **5. Cripto**              | Módulo `crypto` (KDF, envolver/desenvolver la DEK, cifrar/descifrar registros y blobs) con tests de vectores ✅                        | 100 % de cobertura en el módulo; ningún texto en claro sale de él                                  |
+| **6. Servidor + sync**     | API Hono+SQLite, auth, endpoints de sync y blobs, motor de sync en el cliente, UI de cuenta ✅                                         | Dos dispositivos convergen; la BD del servidor solo contiene datos cifrados (test que lo verifica) |
+| **7. Notificaciones**      | VAPID, suscripción, programador en el servidor (cron cada minuto por zona horaria), SW que compone el texto, cancelación por franja ✅ | Llegan avisos en Android e iOS instalado con la app cerrada                                        |
+| **8. Pulido y despliegue** | Docker + Caddy, rate limiting, CSP estricta, recuperación de cuenta, E2E con Playwright (viewport móvil), accesibilidad                | Desplegado en el dominio con HTTPS                                                                 |
 
 Las fases 1–4 forman una app útil sin servidor. La 5–6 añade la sincronización y la 7 los recordatorios.
 

@@ -16,6 +16,10 @@ export default defineConfig({
       // La app pregunta antes de actualizarse, para no recargar en mitad de un registro.
       registerType: 'prompt',
       injectRegister: false,
+      // Service worker propio (src/sw.ts): precaché + recordatorios push.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png', 'logo.svg'],
       manifest: {
         id: '/',
@@ -52,7 +56,7 @@ export default defineConfig({
           { name: 'Historial', url: '/historial' },
         ],
       },
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
         // Módulos opcionales de jsPDF (HTML/SVG a PDF) que la app no usa: no se precachean.
         globIgnores: [
@@ -60,10 +64,6 @@ export default defineConfig({
           '**/assets/purify.es-*.js',
           '**/assets/index.es-*.js',
         ],
-        // SPA: cualquier ruta de navegación se sirve desde el index.html en caché.
-        navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//],
-        cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },
     }),

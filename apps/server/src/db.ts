@@ -45,6 +45,27 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, id)
   );
   `,
+  // v2: notificaciones push (independientes de las cuentas).
+  `
+  CREATE TABLE push_devices (
+    id TEXT PRIMARY KEY,
+    secret_hash BLOB NOT NULL,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    tz TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE TABLE push_items (
+    device_id TEXT NOT NULL REFERENCES push_devices(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    time TEXT NOT NULL,
+    last_sent TEXT,
+    skip_date TEXT,
+    PRIMARY KEY (device_id, key)
+  );
+  `,
 ];
 
 export function openDb(path: string): Database {

@@ -12,6 +12,7 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { secureHeaders } from 'hono/secure-headers';
 import { openDb, serverSecret } from './db';
+import { type PushSender, pushRoutes, vapidKeys, webPushSender } from './push';
 import { decoySalt, RateLimiter, randomToken, safeEqual, sha256 } from './security';
 import * as v from './validate';
 import { BadRequest } from './validate';
@@ -23,6 +24,8 @@ export interface AppOptions {
   quotaBytes?: number;
   sessionTtlMs?: number;
   authRateLimit?: { max: number; windowMs: number };
+  /** Envío de notificaciones (en tests, uno falso). Por defecto Web Push con VAPID. */
+  pushSender?: PushSender;
 }
 
 interface UserRow {
@@ -208,6 +211,13 @@ export function createApp(opts: AppOptions = {}) {
     const res: SessionResponse = { token: newSession(u.id), bundle: bundleOf(u) };
     return c.json(res);
   });
+
+  // ─── Notificaciones push (sin cuenta) ─────────────────────────────────────
+
+  const pushSender =
+    opts.pushSender ??
+    webPushSender(vapidKeys(db), process.env.VAPID_SUBJECT ?? 'mailto:admin@localhost');
+  pushRoutes(api, db, pushSender, { now, limited: (c) => limited(c as Context<Env>) });
 
   // ─── Rutas autenticadas ────────────────────────────────────────────────────
 

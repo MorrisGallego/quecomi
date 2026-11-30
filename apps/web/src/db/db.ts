@@ -58,6 +58,18 @@ export function markRemoteTransaction(): void {
   tx[REMOTE] = true;
 }
 
+/** Registro de este dispositivo para recibir avisos (una sola fila, no se sincroniza). */
+export interface PushRow {
+  id: 'me';
+  deviceId: string;
+  secret: string;
+  endpoint: string;
+  /** Clave aleatoria de cada aviso: id de comida o "eod" (resumen del día) → clave. */
+  keys: Record<string, string>;
+  /** Descartes ya enviados al servidor: "fecha|clave". */
+  skipsSent: string[];
+}
+
 export const SYNCED_TABLES = ['slots', 'entries', 'photos', 'dayLogs', 'settings'] as const;
 
 /** Los ajustes se guardan como una única fila con id fijo. */
@@ -72,6 +84,7 @@ export class DietDB extends Dexie {
   dayLogs!: EntityTable<DayLog & Dirty, 'date'>;
   settings!: EntityTable<SettingsRow & Dirty, 'id'>;
   account!: EntityTable<AccountRow, 'id'>;
+  push!: EntityTable<PushRow, 'id'>;
 
   constructor(name = 'diet-tracker') {
     super(name);
@@ -118,6 +131,9 @@ export class DietDB extends Dexie {
         }
       });
 
+    // v4: avisos push de este dispositivo.
+    this.version(4).stores({ push: 'id' });
+
     for (const t of SYNCED_TABLES) {
       const table = this.table<Dirty>(t);
       // Toda escritura local queda pendiente. Ojo: un `put` de un objeto completo
@@ -145,10 +161,3 @@ export class DietDB extends Dexie {
 }
 
 export const db = new DietDB();
-
-/** Pide al navegador que no borre los datos locales bajo presión de espacio. */
-export async function requestPersistentStorage(): Promise<boolean> {
-  if (!navigator.storage?.persist) return false;
-  if (await navigator.storage.persisted()) return true;
-  return navigator.storage.persist();
-}

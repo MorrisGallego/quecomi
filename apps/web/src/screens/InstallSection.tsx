@@ -1,7 +1,7 @@
 import { CircleCheck, Download, Share, SquarePlus } from 'lucide-react';
 import { useState } from 'react';
-import { requestPersistentStorage } from '../db/db';
 import { useInstallState } from '../lib/install';
+import { requestPersistentStorage } from '../lib/storage';
 
 /** Instalar la app en la pantalla de inicio (necesario en iPhone para recibir avisos). */
 export function InstallSection() {
