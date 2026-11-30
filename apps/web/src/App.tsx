@@ -2,8 +2,11 @@ import { toLocalDate } from '@diet/shared';
 import { createBrowserRouter, Navigate, type RouteObject, RouterProvider } from 'react-router';
 import { Layout } from './components/Layout';
 import { DayScreen } from './screens/DayScreen';
+import { HistoryScreen } from './screens/HistoryScreen';
 import { MealEditor } from './screens/MealEditor';
 import { Placeholder } from './screens/Placeholder';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { SlotEditor } from './screens/SlotEditor';
 
 export const routes: RouteObject[] = [
   {
@@ -16,9 +19,16 @@ export const routes: RouteObject[] = [
         element: <DayScreen />,
         children: [{ path: 'comida/:slotId', element: <MealEditor /> }],
       },
-      { path: 'historial', element: <Placeholder title="Historial" /> },
+      { path: 'historial', element: <HistoryScreen /> },
       { path: 'exportar', element: <Placeholder title="Exportar" /> },
-      { path: 'ajustes', element: <Placeholder title="Ajustes" /> },
+      {
+        path: 'ajustes',
+        element: <SettingsScreen />,
+        children: [
+          { path: 'comida/nueva', element: <SlotEditor /> },
+          { path: 'comida/:slotId', element: <SlotEditor /> },
+        ],
+      },
       { path: '*', element: <TodayRedirect /> },
     ],
   },

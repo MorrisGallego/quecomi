@@ -12,13 +12,7 @@ import {
 import { Link, Navigate, Outlet, useParams } from 'react-router';
 import { ProgressRing } from '../components/ProgressRing';
 import { useDb } from '../db/DbContext';
-import {
-  entriesForDate,
-  getDayLog,
-  listActiveSlots,
-  type SlotStatus,
-  slotStatus,
-} from '../db/repo';
+import { loadDay, type SlotStatus, slotStatus } from '../db/repo';
 import { dayTitle, isValidLocalDate, longDate } from '../lib/format';
 import { useObjectUrl } from '../lib/useObjectUrl';
 import { useNow } from '../lib/useToday';
@@ -32,12 +26,7 @@ export function DayScreen() {
   const valid = isValidLocalDate(date);
   const data = useLiveQuery(async () => {
     if (!valid) return undefined;
-    const [slots, entries, dayLog] = await Promise.all([
-      listActiveSlots(db),
-      entriesForDate(db, date),
-      getDayLog(db, date),
-    ]);
-    return { slots, entries, dayLog };
+    return loadDay(db, date);
   }, [db, date, valid]);
 
   if (!valid) return <Navigate to={`/dia/${today}`} replace />;

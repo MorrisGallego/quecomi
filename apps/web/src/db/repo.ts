@@ -1,8 +1,15 @@
 import {
+  compareSlots,
   type DayLog,
+  type DayProgress,
+  DEFAULT_SETTINGS,
+  dayProgress,
   type LocalDate,
+  type LocalTime,
   type MealEntry,
   type MealSlot,
+  type Settings,
+  slotsForDay,
   timeToMinutes,
   uuidv7,
 } from '@diet/shared';
@@ -12,16 +19,177 @@ export function emptyDayLog(date: LocalDate): DayLog {
   return { date, gym: false, exercise: '', notes: '', updatedAt: 0 };
 }
 
-/** Franjas activas ordenadas. */
-export async function listActiveSlots(db: DietDB): Promise<MealSlot[]> {
-  const all = await db.slots.orderBy('order').toArray();
-  return all.filter((s) => !s.archived);
+// ─── Franjas ────────────────────────────────────────────────────────────────
+
+export const MAX_SLOTS = 10;
+export const MAX_SLOT_NAME = 40;
+
+/** Franjas vigentes hoy o en adelante (las que se configuran en Ajustes), ordenadas por hora. */
+export async function listCurrentSlots(db: DietDB, today: LocalDate): Promise<MealSlot[]> {
+  const all = await db.slots.toArray();
+  return all
+    .filter((s) => !s.activeUntil || s.activeUntil > today)
+    .filter((s) => !(s.activeFrom && s.activeUntil && s.activeFrom >= s.activeUntil))
+    .sort(compareSlots);
 }
 
 /** Registros no borrados de un día, indexados por franja. */
 export async function entriesForDate(db: DietDB, date: LocalDate): Promise<Map<string, MealEntry>> {
   const rows = await db.entries.where('date').equals(date).toArray();
   return new Map(rows.filter((e) => !e.deleted).map((e) => [e.slotId, e]));
+}
+
+/** Todo lo que necesita la pantalla de un día. */
+export async function loadDay(db: DietDB, date: LocalDate) {
+  const [allSlots, entries, dayLog] = await Promise.all([
+    db.slots.toArray(),
+    entriesForDate(db, date),
+    getDayLog(db, date),
+  ]);
+  const slots = slotsForDay(allSlots, date, new Set(entries.keys()));
+  return { slots, entries, dayLog };
+}
+
+export interface SlotInput {
+  name: string;
+  time: LocalTime;
+  reminderEnabled: boolean;
+}
+
+function validateSlot(input: SlotInput, others: MealSlot[]): SlotInput {
+  const name = input.name.trim().replace(/\s+/g, ' ');
+  if (!name) throw new Error('Ponle un nombre a la comida.');
+  if (name.length > MAX_SLOT_NAME) throw new Error(`Máximo ${MAX_SLOT_NAME} caracteres.`);
+  try {
+    timeToMinutes(input.time);
+  } catch {
+    throw new Error('La hora no es válida.');
+  }
+  const key = name.toLocaleLowerCase('es');
+  if (others.some((s) => s.name.toLocaleLowerCase('es') === key)) {
+    throw new Error('Ya hay una comida con ese nombre.');
+  }
+  return { ...input, name };
+}
+
+/** Crea una franja vigente desde hoy (no afecta al progreso de días anteriores). */
+export async function createSlot(db: DietDB, input: SlotInput, today: LocalDate) {
+  return db.transaction('rw', db.slots, async () => {
+    const current = await listCurrentSlots(db, today);
+    if (current.length >= MAX_SLOTS) throw new Error(`Máximo ${MAX_SLOTS} comidas al día.`);
+    const valid = validateSlot(input, current);
+    const now = Date.now();
+    const slot: MealSlot = { id: uuidv7(now), ...valid, activeFrom: today, updatedAt: now };
+    await db.slots.add(slot);
+    return slot;
+  });
+}
+
+export async function updateSlot(db: DietDB, id: string, input: SlotInput, today: LocalDate) {
+  return db.transaction('rw', db.slots, async () => {
+    const current = await listCurrentSlots(db, today);
+    const valid = validateSlot(
+      input,
+      current.filter((s) => s.id !== id),
+    );
+    await db.slots.update(id, { ...valid, updatedAt: Date.now() });
+  });
+}
+
+/** Cambia solo el aviso de una franja (sin revalidar el resto). */
+export async function setSlotReminder(db: DietDB, id: string, reminderEnabled: boolean) {
+  await db.slots.update(id, { reminderEnabled, updatedAt: Date.now() });
+}
+
+/**
+ * Retira una franja a partir de hoy. Los registros existentes se conservan y
+ * la franja sigue apareciendo en los días en que se registró.
+ */
+export async function retireSlot(db: DietDB, id: string, today: LocalDate) {
+  await db.slots.update(id, { activeUntil: today, updatedAt: Date.now() });
+}
+
+// ─── Ajustes ────────────────────────────────────────────────────────────────
+
+function deviceTimezone() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+export async function getSettings(db: DietDB): Promise<Settings> {
+  const row = await db.settings.get('app');
+  if (row) {
+    const { id: _, ...settings } = row;
+    return settings;
+  }
+  return { ...DEFAULT_SETTINGS, timezone: deviceTimezone(), updatedAt: 0 };
+}
+
+export async function updateSettings(
+  db: DietDB,
+  patch: Partial<Omit<Settings, 'updatedAt' | 'timezone'>>,
+): Promise<Settings> {
+  return db.transaction('rw', db.settings, async () => {
+    const next: Settings = {
+      ...(await getSettings(db)),
+      ...patch,
+      timezone: deviceTimezone(),
+      updatedAt: Date.now(),
+    };
+    await db.settings.put({ id: 'app', ...next });
+    return next;
+  });
+}
+
+// ─── Historial ──────────────────────────────────────────────────────────────
+
+export interface RangeSummary {
+  /** Progreso por día (solo días con algún registro o datos del día). */
+  days: Map<LocalDate, DayProgress & { gym: boolean }>;
+  completeDays: number;
+  /** Días con al menos una comida registrada. */
+  loggedDays: number;
+  gymDays: number;
+  avgStress?: number;
+  avgWorkload?: number;
+}
+
+/** Resumen de un rango [from, to] (ambos inclusive) para el historial. */
+export async function summarizeRange(
+  db: DietDB,
+  from: LocalDate,
+  to: LocalDate,
+): Promise<RangeSummary> {
+  const [slots, entries, logs] = await Promise.all([
+    db.slots.toArray(),
+    db.entries.where('date').between(from, to, true, true).toArray(),
+    db.dayLogs.where('date').between(from, to, true, true).toArray(),
+  ]);
+
+  const logged = new Map<LocalDate, Set<string>>();
+  for (const e of entries) {
+    if (e.deleted) continue;
+    const set = logged.get(e.date) ?? new Set<string>();
+    set.add(e.slotId);
+    logged.set(e.date, set);
+  }
+  const logByDate = new Map(logs.map((l) => [l.date, l]));
+
+  const days: RangeSummary['days'] = new Map();
+  for (const date of new Set([...logged.keys(), ...logByDate.keys()])) {
+    const p = dayProgress(slots, date, logged.get(date) ?? new Set());
+    days.set(date, { ...p, gym: logByDate.get(date)?.gym ?? false });
+  }
+
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
+  const values = [...days.values()];
+  return {
+    days,
+    completeDays: values.filter((d) => d.total > 0 && d.done >= d.total).length,
+    loggedDays: values.filter((d) => d.done > 0).length,
+    gymDays: values.filter((d) => d.gym).length,
+    avgStress: avg(logs.flatMap((l) => (l.stress ? [l.stress] : []))),
+    avgWorkload: avg(logs.flatMap((l) => (l.workload ? [l.workload] : []))),
+  };
 }
 
 export interface SaveMealInput {

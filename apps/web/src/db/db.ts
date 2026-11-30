@@ -1,4 +1,12 @@
-import { type DayLog, DEFAULT_SLOTS, type MealEntry, type MealSlot, uuidv7 } from '@diet/shared';
+import {
+  type DayLog,
+  DEFAULT_SLOTS,
+  type MealEntry,
+  type MealSlot,
+  type Settings,
+  toLocalDate,
+  uuidv7,
+} from '@diet/shared';
 import Dexie, { type EntityTable } from 'dexie';
 
 export interface Photo {
@@ -11,11 +19,17 @@ export interface Photo {
   deleted: boolean;
 }
 
+/** Los ajustes se guardan como una única fila con id fijo. */
+export interface SettingsRow extends Settings {
+  id: 'app';
+}
+
 export class DietDB extends Dexie {
   slots!: EntityTable<MealSlot, 'id'>;
   entries!: EntityTable<MealEntry, 'id'>;
   photos!: EntityTable<Photo, 'id'>;
   dayLogs!: EntityTable<DayLog, 'date'>;
+  settings!: EntityTable<SettingsRow, 'id'>;
 
   constructor(name = 'diet-tracker') {
     super(name);
@@ -26,6 +40,21 @@ export class DietDB extends Dexie {
       dayLogs: 'date, updatedAt',
     });
 
+    // v2: las franjas se ordenan por hora y tienen vigencia en lugar de `archived`.
+    this.version(2)
+      .stores({ slots: 'id, updatedAt', settings: 'id' })
+      .upgrade(async (tx) => {
+        const today = toLocalDate(new Date());
+        await tx
+          .table('slots')
+          .toCollection()
+          .modify((s: Record<string, unknown>) => {
+            if (s.archived) s.activeUntil = today;
+            delete s.archived;
+            delete s.order;
+          });
+      });
+
     this.on('populate', (tx) => {
       const now = Date.now();
       tx.table<MealSlot>('slots').bulkAdd(
@@ -33,9 +62,7 @@ export class DietDB extends Dexie {
           id: uuidv7(now + i),
           name: s.name,
           time: s.time,
-          order: i,
           reminderEnabled: true,
-          archived: false,
           updatedAt: now,
         })),
       );

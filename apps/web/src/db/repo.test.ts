@@ -3,7 +3,7 @@ import {
   deleteMeal,
   entriesForDate,
   getDayLog,
-  listActiveSlots,
+  listCurrentSlots,
   saveMeal,
   slotStatus,
   updateDayLog,
@@ -24,7 +24,7 @@ const photo = () => ({ blob: new Blob(['big']), thumb: new Blob(['small']) });
 
 describe('slots', () => {
   it('crea 5 franjas por defecto ordenadas', async () => {
-    const slots = await listActiveSlots(db);
+    const slots = await listCurrentSlots(db, D);
     expect(slots.map((s) => s.name)).toEqual([
       'Desayuno',
       'Media mañana',
@@ -37,7 +37,7 @@ describe('slots', () => {
 
 describe('saveMeal / deleteMeal', () => {
   it('crea y luego actualiza el mismo registro de la franja', async () => {
-    const [slot] = await listActiveSlots(db);
+    const [slot] = await listCurrentSlots(db, D);
     const a = await saveMeal(db, { date: D, slotId: slot!.id, description: '  Tostada ' });
     expect(a.description).toBe('Tostada');
     const b = await saveMeal(db, { date: D, slotId: slot!.id, description: 'Tostada y café' });
@@ -47,12 +47,12 @@ describe('saveMeal / deleteMeal', () => {
   });
 
   it('rechaza un registro vacío sin foto', async () => {
-    const [slot] = await listActiveSlots(db);
+    const [slot] = await listCurrentSlots(db, D);
     await expect(saveMeal(db, { date: D, slotId: slot!.id, description: '  ' })).rejects.toThrow();
   });
 
   it('permite solo foto, la reemplaza y la quita', async () => {
-    const [slot] = await listActiveSlots(db);
+    const [slot] = await listCurrentSlots(db, D);
     const a = await saveMeal(db, { date: D, slotId: slot!.id, description: '', photo: photo() });
     expect(a.photoId).toBeDefined();
 
@@ -79,7 +79,7 @@ describe('saveMeal / deleteMeal', () => {
   });
 
   it('borra con tombstone y permite volver a registrar', async () => {
-    const [slot] = await listActiveSlots(db);
+    const [slot] = await listCurrentSlots(db, D);
     const a = await saveMeal(db, { date: D, slotId: slot!.id, description: 'x', photo: photo() });
     await deleteMeal(db, D, slot!.id);
 

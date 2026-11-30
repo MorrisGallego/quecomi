@@ -1,8 +1,9 @@
 import type { MealEntry, MealSlot } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Camera, Images, LoaderCircle, Trash2, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useId, useRef, useState } from 'react';
+import { useParams } from 'react-router';
+import { Sheet, useCloseTo } from '../components/Sheet';
 import { useDb } from '../db/DbContext';
 import { deleteMeal, saveMeal } from '../db/repo';
 import { compressPhoto } from '../lib/photo';
@@ -11,8 +12,7 @@ import { useObjectUrl } from '../lib/useObjectUrl';
 export function MealEditor() {
   const { date = '', slotId = '' } = useParams();
   const db = useDb();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const close = useCloseTo(`/dia/${date}`);
 
   const data = useLiveQuery(async () => {
     const [slot, entry] = await Promise.all([
@@ -24,49 +24,23 @@ export function MealEditor() {
     return { slot, entry: live, photoBlob: photo?.blob };
   }, [db, date, slotId]);
 
-  // Si se llegó desde la pantalla del día, "atrás" cierra la hoja; si fue un enlace directo, se reemplaza.
-  const close = () => {
-    if (location.key !== 'default') navigate(-1);
-    else navigate(`/dia/${date}`, { replace: true });
-  };
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center">
-      <button
-        type="button"
-        aria-label="Cerrar"
-        tabIndex={-1}
-        onClick={close}
-        className="absolute inset-0 bg-black/45"
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="meal-editor-title"
-        className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-      >
-        {data?.slot ? (
-          <EditorForm
-            key={data.entry?.updatedAt ?? 'new'}
-            date={date}
-            slot={data.slot}
-            entry={data.entry}
-            photoBlob={data.photoBlob}
-            onDone={close}
-          />
-        ) : data ? (
-          <p className="py-6 text-center text-sm text-ink-muted">Esta comida ya no existe.</p>
-        ) : (
-          <div className="h-40" />
-        )}
-      </div>
-    </div>
+    <Sheet labelledBy="meal-editor-title" onClose={close}>
+      {data?.slot ? (
+        <EditorForm
+          key={data.entry?.updatedAt ?? 'new'}
+          date={date}
+          slot={data.slot}
+          entry={data.entry}
+          photoBlob={data.photoBlob}
+          onDone={close}
+        />
+      ) : data ? (
+        <p className="py-6 text-center text-sm text-ink-muted">Esta comida ya no existe.</p>
+      ) : (
+        <div className="h-40" />
+      )}
+    </Sheet>
   );
 }
 
