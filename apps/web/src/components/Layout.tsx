@@ -1,6 +1,7 @@
 import { toLocalDate } from '@diet/shared';
 import { CalendarDays, FileDown, House, type LucideIcon, Settings } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
+import { UpdatePrompt } from './UpdatePrompt';
 
 interface NavItem {
   to: string;
@@ -25,7 +26,7 @@ export function Layout() {
       match: (p) => p === '/historial',
     },
     { to: '/exportar', label: 'Exportar', Icon: FileDown, match: (p) => p === '/exportar' },
-    { to: '/ajustes', label: 'Ajustes', Icon: Settings, match: (p) => p === '/ajustes' },
+    { to: '/ajustes', label: 'Ajustes', Icon: Settings, match: (p) => p.startsWith('/ajustes') },
   ];
 
   return (
@@ -33,6 +34,7 @@ export function Layout() {
       <main className="flex-1 overflow-y-auto px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-6">
         <Outlet />
       </main>
+      <UpdatePrompt />
       <nav
         aria-label="Navegación principal"
         className="flex border-t border-line bg-card pb-[env(safe-area-inset-bottom)]"

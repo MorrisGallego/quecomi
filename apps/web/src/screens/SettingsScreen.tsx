@@ -13,6 +13,7 @@ import {
   updateSettings,
 } from '../db/repo';
 import { useNow } from '../lib/useToday';
+import { InstallSection } from './InstallSection';
 
 export function SettingsScreen() {
   const db = useDb();
@@ -107,6 +108,7 @@ export function SettingsScreen() {
         </section>
       )}
 
+      <InstallSection />
       <StorageSection />
       <Outlet />
     </>
