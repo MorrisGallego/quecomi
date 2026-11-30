@@ -90,15 +90,16 @@ DEK (aleatoria, 256 bits) ── cifrada con KEK ──► wrappedDEK  → se gu
 
 - **El servidor nunca ve la contraseña ni la masterKey.** Solo recibe `authKey`, que es independiente de la clave de cifrado.
 - **Clave envolvente (DEK)**: los datos se cifran con la DEK. Cambiar la contraseña solo re-cifra la DEK, no todos los datos.
-- **Clave de recuperación**: al activar la sincronización se muestra una clave de recuperación (DEK codificada, ~24 palabras o base32), que también envuelve la DEK. Si se pierden la contraseña y esta clave, **los datos del servidor son irrecuperables** por diseño. La UI tiene que dejarlo claro.
+- **Clave de recuperación**: 32 bytes aleatorios mostrados una vez como 55 caracteres en Base32 de Crockford (11 grupos de 5, con 2 bytes de comprobación para detectar erratas). De ella se derivan con HKDF una KEK de recuperación, que envuelve la misma DEK, y una `recoveryAuthKey` para el servidor. Si se pierden la contraseña y esta clave, **los datos del servidor son irrecuperables** por diseño. La UI tiene que dejarlo claro.
 - Salt por usuario: lo genera el cliente al registrarse y el servidor lo devuelve antes del login.
 
 ### Cifrado de registros
 
 - Cada registro (`MealEntry`, `DayLog`, `MealSlot`, `Settings`) se serializa a JSON y se cifra con **AES-256-GCM** con un IV aleatorio de 96 bits. El ID del registro y la versión van como AAD.
 - El tipo de registro también va dentro del texto cifrado. El servidor solo ve `{id, rev, size, ciphertext}`.
-- Las fotos se cifran como blobs independientes, con una clave por foto envuelta con la DEK.
-- Se añade relleno (padding) a tamaños de cubo para filtrar menos por la longitud.
+- Las fotos se cifran con la DEK como blobs independientes, con el contexto `blob|id|variante` como AAD (no hacen falta claves por foto: el IV aleatorio de 96 bits basta para este volumen).
+- Relleno **Padmé** (registros: mínimo 256 B; fotos: mínimo 1 KiB) para filtrar solo O(log log n) bits de la longitud, con ≤12 % de sobrecoste.
+- Formato del sobre: `[versión][IV 12 B][texto cifrado + etiqueta GCM]`. Implementado en `packages/crypto` (100 % de cobertura, Argon2id contrastado con la implementación nativa de Node/Bun).
 
 ### Lo que el servidor sí conoce (metadatos inevitables)
 
@@ -177,7 +178,7 @@ Navegación inferior: **Hoy · Historial · Exportar · Ajustes**.
 | **2. Configuración**       | CRUD de franjas, ajustes, indicador de progreso, historial y calendario ✅                                                          | Cambiar franjas se refleja en Hoy y en el historial                                                |
 | **3. PWA**                 | Manifest, iconos, SW con precache, prompt de instalación, `storage.persist`, aviso de actualización ✅                              | Instalable; funciona en modo avión; Lighthouse PWA ✓                                               |
 | **4. Exportar**            | Informe imprimible/PDF con fotos, Web Share, copia de seguridad local ✅                                                            | La nutricionista recibe un PDF legible de la semana                                                |
-| **5. Cripto**              | Módulo `crypto` (KDF, envolver/desenvolver la DEK, cifrar/descifrar registros y blobs) con tests de vectores                        | 100 % de cobertura en el módulo; ningún texto en claro sale de él                                  |
+| **5. Cripto**              | Módulo `crypto` (KDF, envolver/desenvolver la DEK, cifrar/descifrar registros y blobs) con tests de vectores ✅                     | 100 % de cobertura en el módulo; ningún texto en claro sale de él                                  |
 | **6. Servidor + sync**     | API Hono+SQLite, auth, endpoints de sync y blobs, motor de sync en el cliente, UI de cuenta                                         | Dos dispositivos convergen; la BD del servidor solo contiene datos cifrados (test que lo verifica) |
 | **7. Notificaciones**      | VAPID, suscripción, programador en el servidor (cron cada minuto por zona horaria), SW que compone el texto, cancelación por franja | Llegan avisos en Android e iOS instalado con la app cerrada                                        |
 | **8. Pulido y despliegue** | Docker + Caddy, rate limiting, CSP estricta, recuperación de cuenta, E2E con Playwright (viewport móvil), accesibilidad             | Desplegado en el dominio con HTTPS                                                                 |

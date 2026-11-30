@@ -22,6 +22,7 @@
       "name": "@diet/web",
       "version": "0.0.0",
       "dependencies": {
+        "@diet/crypto": "workspace:*",
         "@diet/shared": "workspace:*",
         "dexie": "^4.4.7",
         "dexie-react-hooks": "^4.4.0",
@@ -48,6 +49,13 @@
         "vite-plugin-pwa": "^2.0.0",
         "vitest": "^5.1.2",
         "workbox-window": "^7.4.1",
+      },
+    },
+    "packages/crypto": {
+      "name": "@diet/crypto",
+      "version": "0.0.0",
+      "dependencies": {
+        "hash-wasm": "^4.13.0",
       },
     },
     "packages/shared": {
@@ -265,6 +273,8 @@
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.9", "", { "os": "win32", "cpu": "x64" }, "sha512-mwarNc4GEg5JknsRaJDyJDFr4kICD7snsGM8yYFOoIHimSU1ekWNbcZ44QDa6/30fUZC9077wbBpXE8fp03aug=="],
 
     "@canvas/image-data": ["@canvas/image-data@1.1.0", "", {}, "sha512-QdObRRjRbcXGmM1tmJ+MrHcaz1MftF2+W7YI+MsphnsCrmtyfS0d5qJbk0MeSbUeyM/jCb0hmnkXPsy026L7dA=="],
+
+    "@diet/crypto": ["@diet/crypto@workspace:packages/crypto"],
 
     "@diet/server": ["@diet/server@workspace:apps/server"],
 
@@ -775,6 +785,8 @@
     "has-symbols": ["has-symbols@1.1.0", "", {}, "sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ=="],
 
     "has-tostringtag": ["has-tostringtag@1.0.2", "", { "dependencies": { "has-symbols": "^1.0.3" } }, "sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw=="],
+
+    "hash-wasm": ["hash-wasm@4.13.0", "", {}, "sha512-GrWl7wsV46fKIXQZB5ebskLZLAmKL6d9RS0fspCxDeQyjoNu1AfTJTMLPOJyfzaQm0ldFiwFN21/w+sE/kgEFQ=="],
 
     "hasown": ["hasown@2.0.4", "", { "dependencies": { "function-bind": "^1.1.2" } }, "sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A=="],
 

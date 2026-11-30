@@ -1,0 +1,17 @@
+{
+  "name": "@diet/crypto",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "coverage": "bun test --coverage",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "hash-wasm": "^4.13.0"
+  }
+}
