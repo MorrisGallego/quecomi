@@ -1,0 +1,41 @@
+# Caddy sirve la PWA y redirige /api al servidor. Con un dominio en SITE_ADDRESS
+# obtiene el certificado HTTPS automáticamente (Let's Encrypt).
+#
+# Las cabeceras de seguridad deben coincidir con apps/web/security-headers.ts
+# (lo comprueba un test).
+
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "geolocation=(), microphone=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy server:8787
+	}
+
+	handle {
+		root * /srv
+
+		# Ficheros con hash en el nombre: caché de un año.
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+		# El service worker, el HTML y el manifest se revalidan siempre (para que lleguen las actualizaciones).
+		@fresh path / /index.html /sw.js /manifest.webmanifest
+		header @fresh Cache-Control "no-cache"
+
+		# SPA: cualquier ruta desconocida sirve index.html.
+		try_files {path} /index.html
+		file_server
+	}
+
+	# Sin registro de accesos en Caddy: incluiría cabeceras (como X-Push-Secret).
+	# El servidor ya registra método, ruta y estado.
+}

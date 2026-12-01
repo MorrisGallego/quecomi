@@ -106,7 +106,7 @@ export function HistoryScreen() {
               aria-label={label}
               style={i === 0 ? { gridColumnStart: grid.offset + 1 } : undefined}
               className={`flex flex-col items-center rounded-lg py-1.5 active:bg-neutral-bg ${
-                isToday ? 'bg-accent-bg text-accent' : future ? 'text-ink-muted/60' : ''
+                isToday ? 'bg-accent-bg text-accent' : future ? 'text-ink-muted' : ''
               }`}
             >
               <span className="text-sm tabular-nums">{Number(date.slice(8))}</span>

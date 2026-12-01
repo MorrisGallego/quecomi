@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { SECURITY_HEADERS } from './security-headers';
 
 const BG = '#f7f6f2';
 /** Servidor de sincronización en desarrollo (`bun run dev:server`). */
@@ -76,9 +77,11 @@ export default defineConfig({
   },
   preview: {
     host: true,
-    port: 5181,
+    port: Number(process.env.PREVIEW_PORT ?? 5181),
     strictPort: true,
     proxy: { '/api': API_TARGET },
+    // Las mismas cabeceras que en producción (no en dev: romperían la recarga en caliente).
+    headers: SECURITY_HEADERS,
   },
   test: {
     environment: 'jsdom',

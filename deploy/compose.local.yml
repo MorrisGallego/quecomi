@@ -1,0 +1,6 @@
+# Prueba local del despliegue por HTTP en http://localhost:8088:
+#   docker compose --env-file deploy/local.env -f docker-compose.yml -f deploy/compose.local.yml up --build
+services:
+  web:
+    ports: !override
+      - "8088:80"

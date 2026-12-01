@@ -6,6 +6,15 @@ const port = Number(process.env.PORT ?? 8787);
 const dbPath = process.env.DB_PATH ?? './data/diet.sqlite';
 const quotaMb = Number(process.env.QUOTA_MB ?? 1024);
 const vapidSubject = process.env.VAPID_SUBJECT ?? 'mailto:admin@localhost';
+/** Detrás de un proxy (Caddy), la IP real llega en X-Forwarded-For. */
+const trustProxy = process.env.TRUST_PROXY === '1';
+
+function clientIp(req: Request, direct: string | undefined): string | undefined {
+  if (!trustProxy) return direct;
+  // El último valor es el que añadió nuestro proxy (los anteriores los controla el cliente).
+  const xff = req.headers.get('x-forwarded-for');
+  return xff?.split(',').at(-1)?.trim() || direct;
+}
 
 const db = openDb(dbPath);
 const pushSender = webPushSender(vapidKeys(db), vapidSubject);
@@ -16,7 +25,7 @@ Bun.serve({
   // Solo se registra método, ruta, estado y tiempo: nunca cuerpos ni cabeceras.
   async fetch(req, server) {
     const t0 = performance.now();
-    const res = await app.fetch(req, { ip: server.requestIP(req)?.address });
+    const res = await app.fetch(req, { ip: clientIp(req, server.requestIP(req)?.address) });
     const path = new URL(req.url).pathname;
     console.log(`${req.method} ${path} ${res.status} ${Math.round(performance.now() - t0)}ms`);
     return res;

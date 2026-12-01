@@ -1,0 +1,103 @@
+# Diario de comidas
+
+PWA para llevar el registro de comidas, ejercicio y estrés que pide la nutricionista.
+Funciona sin conexión y guarda todo en el móvil; la sincronización entre dispositivos es
+opcional y **zero-knowledge**: el servidor solo almacena datos cifrados en el dispositivo
+y nunca conoce la contraseña.
+
+- Comidas configurables (nombre, hora, aviso) con descripción y foto opcional.
+- Registro del día: gimnasio, ejercicio, estrés y carga de trabajo (1–5), notas.
+- Indicador de progreso, historial mensual e informe PDF para compartir con la nutricionista.
+- Recordatorios por comida y resumen al final del día (Web Push).
+- Copia de seguridad local cifrada con contraseña.
+
+El diseño completo y las decisiones están en [PLAN.md](PLAN.md).
+
+## Estructura
+
+```
+apps/web/         PWA (Vite + React + Tailwind, IndexedDB con Dexie, service worker propio)
+apps/server/      API de sincronización y avisos (Bun + Hono + SQLite)
+packages/crypto/  Cifrado: Argon2id, HKDF, AES-256-GCM, claves de recuperación
+packages/shared/  Modelo de datos, fechas, progreso y protocolo HTTP
+e2e/              Tests de extremo a extremo (Playwright, móvil emulado)
+deploy/           Caddyfile y configuración para probar el despliegue en local
+```
+
+## Desarrollo
+
+Requisitos: [Bun](https://bun.sh) 1.4 o superior.
+
+```sh
+bun install
+bun run dev:server   # API en http://localhost:8787 (BD en apps/server/data/)
+bun run dev          # app en http://localhost:5180 (redirige /api al servidor)
+```
+
+El service worker solo existe en la versión compilada:
+
+```sh
+bun run --filter @diet/web build
+bun run --filter @diet/web preview   # http://localhost:5181, con las cabeceras de producción
+```
+
+### Comprobaciones
+
+```sh
+bun run lint        # Biome
+bun run typecheck
+bun run test        # unitarios (Vitest en la web, bun test en el resto)
+bun run e2e         # Playwright; la primera vez: bunx playwright install chromium
+```
+
+Los iconos se generan a partir de `apps/web/public/logo.svg` con
+`bun run --filter @diet/web icons`.
+
+## Despliegue
+
+Hace falta un servidor con Docker y un dominio apuntando a él (HTTPS es obligatorio para
+la PWA y los avisos).
+
+```sh
+cp .env.example .env    # SITE_ADDRESS, VAPID_SUBJECT y QUOTA_MB
+docker compose up -d --build
+```
+
+- **web** (Caddy): sirve la PWA, obtiene el certificado HTTPS y añade las cabeceras de
+  seguridad (CSP estricta, entre otras). Redirige `/api` al servidor.
+- **server** (Bun): API y programador de avisos. Los datos van en el volumen `diet-data`
+  (`/data/diet.sqlite`); haz copia de ese volumen. Las claves VAPID se generan la primera
+  vez y se guardan en la misma base de datos.
+
+Para probar el despliegue en local por HTTP en `http://localhost:8088`:
+
+```sh
+docker compose --env-file deploy/local.env -f docker-compose.yml -f deploy/compose.local.yml up --build
+```
+
+### Variables del servidor
+
+| Variable        | Por defecto              | Uso                                                    |
+| --------------- | ------------------------ | ------------------------------------------------------ |
+| `PORT`          | `8787`                   | Puerto HTTP                                            |
+| `DB_PATH`       | `./data/diet.sqlite`     | Base de datos SQLite (`:memory:` para pruebas)         |
+| `QUOTA_MB`      | `1024`                   | Espacio máximo por cuenta                              |
+| `VAPID_SUBJECT` | `mailto:admin@localhost` | Contacto para los servicios push (Apple lo exige real) |
+| `TRUST_PROXY`   | —                        | `1` detrás de un proxy: IP real desde X-Forwarded-For  |
+
+## Modelo de seguridad
+
+- **En el dispositivo** los datos se guardan en IndexedDB. Las claves de cifrado se guardan
+  como `CryptoKey` no exportables para no pedir la contraseña cada vez; protege el móvil
+  con bloqueo de pantalla.
+- **Contraseña →** Argon2id (64 MiB, 3 pasadas) → clave maestra → HKDF: `authKey` (lo único
+  que va al servidor, que guarda su SHA-256) y la KEK, que nunca sale del dispositivo.
+- **Datos →** AES-256-GCM con una clave aleatoria (DEK) envuelta con la KEK y con la clave de
+  recuperación. Cada registro va atado a un identificador opaco (HMAC) y rellenado con Padmé:
+  el servidor no ve contenidos, tipos, fechas ni tamaños exactos.
+- **Clave de recuperación:** se muestra una vez al crear la cuenta. Sin ella y sin la
+  contraseña, los datos del servidor no se pueden recuperar (por diseño).
+- **Avisos:** cada dispositivo se registra aparte de la cuenta; el servidor solo conoce
+  claves aleatorias y horas. El texto del aviso se compone en el móvil.
+- **Lo que sí ve el servidor:** el nombre de usuario, cuántos registros hay y su tamaño
+  aproximado, cuándo se sincroniza, y las horas de los avisos.

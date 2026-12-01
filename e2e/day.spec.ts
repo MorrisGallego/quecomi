@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test';
+
+const PHOTO = 'apps/web/public/pwa-192x192.png';
+
+test('registrar una comida con foto y el día; se conserva al recargar', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Hoy' })).toBeVisible();
+  await expect(page.getByRole('img', { name: '0 de 5 comidas registradas' })).toBeVisible();
+
+  await page.getByRole('link', { name: /Desayuno/ }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Escribe qué has comido');
+
+  await dialog.getByLabel('Qué has comido').fill('Avena con fruta y café');
+  await dialog.getByTestId('gallery-input').setInputFiles(PHOTO);
+  await expect(dialog.getByRole('img', { name: 'Foto de Desayuno' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole('img', { name: '1 de 5 comidas registradas' })).toBeVisible();
+  const card = page.getByRole('link', { name: /Desayuno/ });
+  await expect(card).toContainText('Avena con fruta y café');
+  await expect(card.locator('img')).toBeVisible();
+
+  await page.getByRole('switch', { name: 'Fui al gimnasio' }).click();
+  await page.getByRole('radio', { name: 'Estrés 2' }).check({ force: true });
+  await page.getByPlaceholder(/Pierna/).fill('Pierna 45 min');
+  await page.getByPlaceholder(/Pierna/).blur();
+
+  await page.reload();
+  await expect(page.getByRole('img', { name: '1 de 5 comidas registradas' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Desayuno/ }).locator('img')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Fui al gimnasio' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await expect(page.getByRole('radio', { name: 'Estrés 2' })).toBeChecked();
+  await expect(page.getByPlaceholder(/Pierna/)).toHaveValue('Pierna 45 min');
+});
+
+test('configurar comidas se refleja en el día y en el historial', async ({ page }) => {
+  await page.goto('/ajustes');
+  await page.getByRole('link', { name: 'Añadir' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nombre').fill('Pre-entreno');
+  await dialog.getByLabel('Hora').fill('18:30');
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('link', { name: 'Hoy' }).click();
+  await expect(page.getByRole('img', { name: '0 de 6 comidas registradas' })).toBeVisible();
+  const names = await page.locator('main ul a span.font-medium').allTextContents();
+  expect(names).toEqual(['Desayuno', 'Media mañana', 'Comida', 'Merienda', 'Pre-entreno', 'Cena']);
+
+  await page.getByRole('link', { name: 'Historial' }).click();
+  await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
+});
+
+test('generar el PDF para la nutricionista', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('link', { name: /Comida/ })
+    .first()
+    .click();
+  await page.getByRole('dialog').getByLabel('Qué has comido').fill('Lentejas');
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click();
+
+  await page.getByRole('link', { name: 'Exportar' }).click();
+  await expect(page.getByText(/1 de 35 comidas/)).toBeVisible();
+  await page.getByRole('button', { name: /Generar PDF/ }).click();
+  await expect(page.getByText(/diario-comidas_.*\.pdf/)).toBeVisible({ timeout: 20_000 });
+
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Descargar/ }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(
+    /^diario-comidas_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.pdf$/,
+  );
+});

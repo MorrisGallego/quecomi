@@ -134,7 +134,7 @@ function MealCard({
         </div>
         <p
           className={`truncate text-xs ${
-            entry ? 'text-ink-muted' : status === 'late' ? 'text-warn' : 'text-ink-muted/70'
+            entry ? 'text-ink-muted' : status === 'late' ? 'text-warn' : 'text-ink-muted'
           }`}
         >
           {subtitle}
