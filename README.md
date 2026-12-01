@@ -21,7 +21,7 @@ apps/server/      API de sincronización y avisos (Bun + Hono + SQLite)
 packages/crypto/  Cifrado: Argon2id, HKDF, AES-256-GCM, claves de recuperación
 packages/shared/  Modelo de datos, fechas, progreso y protocolo HTTP
 e2e/              Tests de extremo a extremo (Playwright, móvil emulado)
-deploy/           Caddyfile y configuración para probar el despliegue en local
+deploy/           Caddyfile, despliegue tras un proxy común (deploy/proxy/) y prueba en local
 ```
 
 ## Desarrollo
@@ -74,6 +74,33 @@ Para probar el despliegue en local por HTTP en `http://localhost:8088`:
 ```sh
 docker compose --env-file deploy/local.env -f docker-compose.yml -f deploy/compose.local.yml up --build
 ```
+
+### Detrás de un proxy común
+
+Si en el servidor hay más apps, lo recomendable es un único Caddy para todas: el
+único que abre los puertos 80 y 443 y gestiona los certificados, con un fichero
+por app. En `deploy/proxy/` hay un ejemplo listo para copiar a otra carpeta del
+servidor (por ejemplo `~/proxy/`).
+
+1. Red compartida, una sola vez: `docker network create proxy`.
+2. En el `.env` de esta app:
+
+   ```sh
+   COMPOSE_FILE=docker-compose.yml:deploy/compose.proxy.yml
+   SITE_ADDRESS=:80
+   PROXY_NETWORK=proxy   # nombre de la red del proxy común (por defecto, proxy)
+   ```
+
+   Así `docker compose up -d --build` no publica puertos: la app se une a la red
+   `proxy` como `diario-web` y sirve HTTP. Las cabeceras de seguridad las sigue
+   poniendo su propio Caddy, y la IP real del cliente se toma del proxy común
+   (`TRUSTED_PROXIES`), necesaria para el límite de intentos.
+3. En el proxy común, `sites/diario.caddy` con tu dominio (ver el ejemplo) y
+   `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+
+Si hay varias apps, mejor una red por app (`edge-<app>`) a la que solo se unan el
+proxy y los servicios públicos de esa app: así ninguna app ve los servicios
+internos de las demás, y los nombres de servicio no chocan entre apps.
 
 ### Variables del servidor
 

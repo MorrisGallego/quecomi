@@ -3,6 +3,16 @@
 #
 # Las cabeceras de seguridad deben coincidir con apps/web/security-headers.ts
 # (lo comprueba un test).
+#
+# Detrás de otro proxy (ver deploy/compose.proxy.yml), TRUSTED_PROXIES indica
+# de quién fiarse para leer la IP real del cliente en X-Forwarded-For. Por
+# defecto no se fía de nadie: cualquiera podría falsear esa cabecera.
+
+{
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
+}
 
 {$SITE_ADDRESS:localhost} {
 	encode zstd gzip
@@ -17,7 +27,11 @@
 	}
 
 	handle /api/* {
-		reverse_proxy server:8787
+		reverse_proxy server:8787 {
+			# Solo la IP del cliente (la real si viene de un proxy de confianza),
+			# para que el servidor la use en el límite de intentos.
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 
 	handle {

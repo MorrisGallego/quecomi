@@ -1,0 +1,4 @@
+# Diario de comidas. Las cabeceras de seguridad las pone la propia app.
+diario.example.com {
+	reverse_proxy diario-web:80
+}

@@ -1,0 +1,36 @@
+# Proxy común del servidor: el único que abre los puertos 80 y 443 y gestiona
+# los certificados. Cada app se une a la red `proxy` sin publicar puertos y
+# tiene su fichero en sites/.
+#
+#   docker network create proxy     (una sola vez)
+#   docker compose up -d
+#   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile   (tras cambiar sites/)
+name: proxy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - proxy
+    restart: unless-stopped
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  # Certificados. Para reutilizar los de un Caddy anterior, usa su volumen:
+  #   caddy-data:
+  #     external: true
+  #     name: <nombre del volumen antiguo>
+  caddy-data:
+  caddy-config:

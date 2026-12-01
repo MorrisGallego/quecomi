@@ -1,0 +1,7 @@
+# Proxy común: cada app (o dominio) tiene su fichero en sites/.
+{
+	# Correo para avisos de Let's Encrypt (opcional, recomendado).
+	# email tu-correo@example.com
+}
+
+import sites/*.caddy

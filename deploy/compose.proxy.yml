@@ -1,0 +1,24 @@
+# Despliegue detrás de un proxy común (un único Caddy para todas las apps del
+# servidor, ver deploy/proxy/). Esta app no publica puertos ni gestiona HTTPS:
+# se une a la red externa del proxy con el nombre `diario-web` y sirve HTTP.
+#
+# En el .env:
+#   COMPOSE_FILE=docker-compose.yml:deploy/compose.proxy.yml
+#   SITE_ADDRESS=:80
+#   PROXY_NETWORK=edge-quecomi   (opcional; por defecto `proxy`)
+services:
+  web:
+    ports: !reset []
+    environment:
+      # El proxy común está en una red privada de Docker.
+      TRUSTED_PROXIES: private_ranges
+    networks:
+      default:
+      proxy:
+        aliases:
+          - diario-web
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}
