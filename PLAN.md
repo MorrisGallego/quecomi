@@ -197,7 +197,7 @@ Navegación inferior: **Hoy · Historial · Exportar · Ajustes**.
 | **5. Cripto**              | Módulo `crypto` (KDF, envolver/desenvolver la DEK, cifrar/descifrar registros y blobs) con tests de vectores ✅                        | 100 % de cobertura en el módulo; ningún texto en claro sale de él                                  |
 | **6. Servidor + sync**     | API Hono+SQLite, auth, endpoints de sync y blobs, motor de sync en el cliente, UI de cuenta ✅                                         | Dos dispositivos convergen; la BD del servidor solo contiene datos cifrados (test que lo verifica) |
 | **7. Notificaciones**      | VAPID, suscripción, programador en el servidor (cron cada minuto por zona horaria), SW que compone el texto, cancelación por franja ✅ | Llegan avisos en Android e iOS instalado con la app cerrada                                        |
-| **8. Pulido y despliegue** | Docker + Caddy, rate limiting, CSP estricta, recuperación de cuenta, E2E con Playwright (viewport móvil), accesibilidad ✅ | Desplegado en el dominio con HTTPS                                                                 |
+| **8. Pulido y despliegue** | Docker + Caddy, rate limiting, CSP estricta, recuperación de cuenta, E2E con Playwright (viewport móvil), accesibilidad ✅             | Desplegado en el dominio con HTTPS                                                                 |
 
 Las fases 1–4 forman una app útil sin servidor. La 5–6 añade la sincronización y la 7 los recordatorios.
 

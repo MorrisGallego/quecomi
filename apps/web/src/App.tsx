@@ -4,7 +4,6 @@ import { Layout } from './components/Layout';
 import { AccountSheet } from './screens/AccountSheet';
 import { DayScreen } from './screens/DayScreen';
 import { ExportScreen } from './screens/ExportScreen';
-import { HistoryScreen } from './screens/HistoryScreen';
 import { MealEditor } from './screens/MealEditor';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SlotEditor } from './screens/SlotEditor';
@@ -20,7 +19,8 @@ export const routes: RouteObject[] = [
         element: <DayScreen />,
         children: [{ path: 'comida/:slotId', element: <MealEditor /> }],
       },
-      { path: 'historial', element: <HistoryScreen /> },
+      // El historial ahora es el calendario de la pantalla del día.
+      { path: 'historial', element: <TodayRedirect /> },
       { path: 'exportar', element: <ExportScreen /> },
       {
         path: 'ajustes',

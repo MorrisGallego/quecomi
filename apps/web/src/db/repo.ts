@@ -1,4 +1,5 @@
 import {
+  addDays,
   compareSlots,
   type DayLog,
   type DayProgress,
@@ -140,7 +141,7 @@ export async function updateSettings(
   });
 }
 
-// ─── Historial ──────────────────────────────────────────────────────────────
+// ─── Resumen de un rango (calendario y constancia) ────────────────────────────────────────────────────────────────────────────────────────
 
 export interface RangeSummary {
   /** Progreso por día (solo días con algún registro o datos del día). */
@@ -153,7 +154,7 @@ export interface RangeSummary {
   avgWorkload?: number;
 }
 
-/** Resumen de un rango [from, to] (ambos inclusive) para el historial. */
+/** Resumen de un rango [from, to] (ambos inclusive) para el calendario. */
 export async function summarizeRange(
   db: DietDB,
   from: LocalDate,
@@ -289,4 +290,33 @@ export function slotStatus(
   if (date > today) return 'pending';
   const minutes = now.getHours() * 60 + now.getMinutes();
   return minutes > timeToMinutes(slot.time) ? 'late' : 'pending';
+}
+
+// ─── Constancia ─────────────────────────────────────────────────────────────
+
+export const STREAK_WINDOW = 30;
+
+export interface StreakStats {
+  /** Días con todas las comidas registradas en los últimos 30 días (hoy incluido). */
+  completeDays: number;
+  /** Días completos seguidos hasta hoy (si hoy aún no está completo, hasta ayer). */
+  streak: number;
+}
+
+export async function streakStats(db: DietDB, today: LocalDate): Promise<StreakStats> {
+  const from = addDays(today, -(STREAK_WINDOW - 1));
+  const { days } = await summarizeRange(db, from, today);
+  const complete = (d: LocalDate) => {
+    const p = days.get(d);
+    return !!p && p.total > 0 && p.done >= p.total;
+  };
+  let streak = 0;
+  // Hoy todavía está en curso: no rompe la racha si aún no está completo.
+  let d = complete(today) ? today : addDays(today, -1);
+  while (d >= from && complete(d)) {
+    streak++;
+    d = addDays(d, -1);
+  }
+  const completeDays = [...days.keys()].filter(complete).length;
+  return { completeDays, streak };
 }

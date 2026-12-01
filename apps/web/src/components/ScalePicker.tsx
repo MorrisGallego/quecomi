@@ -1,50 +1,56 @@
-import type { Scale1to5 } from '@diet/shared';
+import { type Scale1to5, type ScaleOption, scaleText } from '@diet/shared';
 import { useId } from 'react';
 
-const VALUES: Scale1to5[] = [1, 2, 3, 4, 5];
-
-/** Selector 1–5. Pulsar el valor activo lo borra. */
+/**
+ * Selector de 5 niveles con emojis. Muestra el texto del nivel elegido;
+ * pulsar el activo lo borra. Internamente se guarda el número 1–5.
+ */
 export function ScalePicker({
   label,
+  scale,
   value,
   onChange,
-  hints,
 }: {
   label: string;
+  scale: readonly ScaleOption[];
   value: Scale1to5 | undefined;
   onChange: (v: Scale1to5 | undefined) => void;
-  hints: [string, string];
 }) {
   const name = useId();
+  const selected = scaleText(scale, value);
   return (
-    <fieldset className="flex items-center justify-between gap-2">
-      <legend className="float-left">
-        <span className="block text-sm">{label}</span>
-        <span className="block text-[11px] text-ink-muted">
-          1 {hints[0]} · 5 {hints[1]}
+    <fieldset>
+      <legend className="flex w-full items-baseline justify-between">
+        <span className="text-sm">{label}</span>
+        <span className={`text-xs ${selected ? 'font-medium text-accent' : 'text-ink-muted'}`}>
+          {selected || 'Sin indicar'}
         </span>
       </legend>
-      <div className="ml-auto flex gap-1">
-        {VALUES.map((v) => (
-          <label
-            key={v}
-            className={`relative flex size-9 cursor-pointer items-center justify-center rounded-full border text-sm has-focus-visible:outline-2 has-focus-visible:outline-accent ${
-              value === v ? 'border-accent bg-accent-bg text-accent' : 'border-line text-ink'
-            }`}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={v}
-              checked={value === v}
-              aria-label={`${label} ${v}`}
-              onChange={() => onChange(v)}
-              onClick={() => value === v && onChange(undefined)}
-              className="sr-only"
-            />
-            {v}
-          </label>
-        ))}
+      <div className="mt-1.5 flex justify-between">
+        {scale.map((o) => {
+          const active = value === o.value;
+          return (
+            <label
+              key={o.value}
+              title={o.text}
+              className={`relative flex size-11 cursor-pointer items-center justify-center rounded-full text-2xl transition has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+                active ? 'scale-125' : value ? 'opacity-45 grayscale' : ''
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={o.value}
+                checked={active}
+                aria-label={`${label}: ${o.text}`}
+                onChange={() => onChange(o.value)}
+                onClick={() => active && onChange(undefined)}
+                className="sr-only"
+              />
+              <span aria-hidden>{o.emoji}</span>
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );

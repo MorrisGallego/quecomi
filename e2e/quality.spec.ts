@@ -12,7 +12,7 @@ async function seriousViolations(page: Page) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  for (const path of ['/', '/historial', '/exportar', '/ajustes']) {
+  for (const path of ['/', '/exportar', '/ajustes']) {
     test(`accesibilidad (${scheme}): ${path}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(path);
@@ -22,8 +22,12 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
-test('accesibilidad: editor de comida y de cuenta', async ({ page }) => {
+test('accesibilidad: calendario, editor de comida y de cuenta', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Hoy' }).click();
+  await expect(page.getByRole('region', { name: 'Calendario' })).toBeVisible();
+  expect(await seriousViolations(page)).toEqual([]);
+
   await page.getByRole('link', { name: /Desayuno/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await seriousViolations(page)).toEqual([]);
@@ -46,7 +50,7 @@ test('cabeceras de seguridad y sin violaciones de la CSP', async ({ page }) => {
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['referrer-policy']).toBe('no-referrer');
 
-  for (const path of ['/historial', '/exportar', '/ajustes', '/ajustes/cuenta/crear']) {
+  for (const path of ['/exportar', '/ajustes', '/ajustes/cuenta/crear']) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
   }

@@ -54,7 +54,6 @@ export default defineConfig({
             url: '/',
             icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
           },
-          { name: 'Historial', url: '/historial' },
         ],
       },
       injectManifest: {

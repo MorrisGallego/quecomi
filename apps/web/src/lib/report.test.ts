@@ -98,7 +98,7 @@ describe('formato', () => {
         stress: 2,
         workload: 4,
       }),
-    ).toEqual(['Gimnasio', 'Pierna (45 min)', 'Estrés 2/5', 'Trabajo 4/5']);
+    ).toEqual(['Gimnasio', 'Pierna (45 min)', 'Estrés 2/5 (bajo)', 'Trabajo 4/5 (intenso)']);
   });
 
   it('pdfSafe conserva acentos y quita emojis', () => {

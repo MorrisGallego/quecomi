@@ -4,7 +4,10 @@ import {
   type LocalDate,
   type LocalTime,
   type Scale1to5,
+  STRESS_SCALE,
+  scaleText,
   slotsForDay,
+  WORKLOAD_SCALE,
 } from '@diet/shared';
 import type { DietDB } from '../db/db';
 import { emptyDayLog } from '../db/repo';
@@ -136,7 +139,7 @@ export async function buildReport(
   };
 }
 
-/** Línea de resumen del día: "Gimnasio · Pierna (45 min) · Estrés 2/5 · Trabajo 4/5". */
+/** Línea de resumen del día: "Gimnasio · Pierna (45 min) · Estrés 2/5 (bajo) · Trabajo 4/5 (intenso)". */
 export function dayDetails(d: ReportDay): string[] {
   const parts: string[] = [];
   if (d.gym) parts.push('Gimnasio');
@@ -144,8 +147,11 @@ export function dayDetails(d: ReportDay): string[] {
     const mins = d.exerciseMinutes ? `${d.exerciseMinutes} min` : '';
     parts.push(d.exercise ? `${d.exercise}${mins ? ` (${mins})` : ''}` : `Ejercicio ${mins}`);
   }
-  if (d.stress) parts.push(`Estrés ${d.stress}/5`);
-  if (d.workload) parts.push(`Trabajo ${d.workload}/5`);
+  const level = (s: string) => s.toLocaleLowerCase('es');
+  if (d.stress) parts.push(`Estrés ${d.stress}/5 (${level(scaleText(STRESS_SCALE, d.stress))})`);
+  if (d.workload) {
+    parts.push(`Trabajo ${d.workload}/5 (${level(scaleText(WORKLOAD_SCALE, d.workload))})`);
+  }
   return parts;
 }
 

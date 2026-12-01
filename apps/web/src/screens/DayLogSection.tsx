@@ -1,4 +1,4 @@
-import type { DayLog } from '@diet/shared';
+import { type DayLog, STRESS_SCALE, WORKLOAD_SCALE } from '@diet/shared';
 import { Dumbbell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ScalePicker } from '../components/ScalePicker';
@@ -84,13 +84,13 @@ export function DayLogSection({ initial }: { initial: DayLog }) {
 
       <ScalePicker
         label="Estrés"
-        hints={['tranquilo', 'muy alto']}
+        scale={STRESS_SCALE}
         value={log.stress}
         onChange={(stress) => change({ stress }, true)}
       />
       <ScalePicker
         label="Trabajo"
-        hints={['ligero', 'intenso']}
+        scale={WORKLOAD_SCALE}
         value={log.workload}
         onChange={(workload) => change({ workload }, true)}
       />

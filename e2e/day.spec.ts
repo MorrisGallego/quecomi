@@ -24,7 +24,7 @@ test('registrar una comida con foto y el día; se conserva al recargar', async (
   await expect(card.locator('img')).toBeVisible();
 
   await page.getByRole('switch', { name: 'Fui al gimnasio' }).click();
-  await page.getByRole('radio', { name: 'Estrés 2' }).check({ force: true });
+  await page.getByRole('radio', { name: 'Estrés: Bajo' }).check({ force: true });
   await page.getByPlaceholder(/Pierna/).fill('Pierna 45 min');
   await page.getByPlaceholder(/Pierna/).blur();
 
@@ -35,11 +35,11 @@ test('registrar una comida con foto y el día; se conserva al recargar', async (
     'aria-checked',
     'true',
   );
-  await expect(page.getByRole('radio', { name: 'Estrés 2' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Estrés: Bajo' })).toBeChecked();
   await expect(page.getByPlaceholder(/Pierna/)).toHaveValue('Pierna 45 min');
 });
 
-test('configurar comidas se refleja en el día y en el historial', async ({ page }) => {
+test('configurar comidas se refleja en el día y en el calendario', async ({ page }) => {
   await page.goto('/ajustes');
   await page.getByRole('link', { name: 'Añadir' }).click();
   const dialog = page.getByRole('dialog');
@@ -53,8 +53,13 @@ test('configurar comidas se refleja en el día y en el historial', async ({ page
   const names = await page.locator('main ul a span.font-medium').allTextContents();
   expect(names).toEqual(['Desayuno', 'Media mañana', 'Comida', 'Merienda', 'Pre-entreno', 'Cena']);
 
-  await page.getByRole('link', { name: 'Historial' }).click();
-  await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
+  // El calendario desplegable marca el día y permite saltar a otro.
+  await page.getByRole('button', { name: 'Hoy' }).click();
+  const cal = page.getByRole('region', { name: 'Calendario' });
+  await expect(cal).toBeVisible();
+  await expect(cal.locator('[aria-current="date"]')).toHaveCount(1);
+  await cal.getByRole('button', { name: /^1: / }).click();
+  await expect(page).toHaveURL(/\/dia\/\d{4}-\d{2}-01$/);
 });
 
 test('generar el PDF para la nutricionista', async ({ page }) => {

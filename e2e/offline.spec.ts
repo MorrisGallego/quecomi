@@ -8,8 +8,8 @@ test('funciona sin conexión una vez instalada la caché', async ({ page, contex
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
   await context.setOffline(true);
-  await page.goto('/historial');
-  await expect(page.getByRole('heading', { name: 'Historial' })).toBeVisible();
+  await page.goto('/ajustes');
+  await expect(page.getByRole('heading', { name: 'Ajustes' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Hoy' }).click();
   await page.getByRole('link', { name: /Merienda/ }).click();
