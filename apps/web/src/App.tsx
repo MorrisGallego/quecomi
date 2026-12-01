@@ -3,7 +3,8 @@ import { createBrowserRouter, Navigate, type RouteObject, RouterProvider } from 
 import { Layout } from './components/Layout';
 import { AccountSheet } from './screens/AccountSheet';
 import { DayScreen } from './screens/DayScreen';
-import { ExportScreen } from './screens/ExportScreen';
+import { ExportSheet } from './screens/ExportSheet';
+import { HistoryScreen } from './screens/HistoryScreen';
 import { MealEditor } from './screens/MealEditor';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SlotEditor } from './screens/SlotEditor';
@@ -22,9 +23,13 @@ export const routes: RouteObject[] = [
           { path: 'extra', element: <MealEditor newExtra /> },
         ],
       },
-      // El historial ahora es el calendario de la pantalla del día.
-      { path: 'historial', element: <TodayRedirect /> },
-      { path: 'exportar', element: <ExportScreen /> },
+      {
+        path: 'historial',
+        element: <HistoryScreen />,
+        children: [{ path: 'exportar', element: <ExportSheet /> }],
+      },
+      // Antes la exportación era una pestaña propia.
+      { path: 'exportar', element: <Navigate to="/historial/exportar" replace /> },
       {
         path: 'ajustes',
         element: <SettingsScreen />,

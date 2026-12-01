@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { useEvening } from './clock';
 
 const USER = `e2e-${Date.now().toString(36)}`;
 const PASS = 'una frase de prueba bastante larga';
@@ -41,6 +42,8 @@ test('dos dispositivos con la misma cuenta se sincronizan', async ({ browser }, 
   const b = await browser.newContext(info.project.use);
   const pa = await a.newPage();
   const pb = await b.newPage();
+  await useEvening(pa);
+  await useEvening(pb);
 
   await createAccount(pa);
   await logMeal(pa, 'Desayuno', 'Tostada desde A');
@@ -66,6 +69,7 @@ test('dos dispositivos con la misma cuenta se sincronizan', async ({ browser }, 
   // Contraseña incorrecta en un tercer dispositivo.
   const c = await browser.newContext(info.project.use);
   const pc = await c.newPage();
+  await useEvening(pc);
   await pc.goto('/ajustes/cuenta/entrar');
   await pc.getByRole('dialog').getByLabel('Usuario').fill(USER);
   await pc.getByRole('dialog').getByLabel('Contraseña').fill('no es esta');

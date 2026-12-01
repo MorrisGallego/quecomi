@@ -10,6 +10,17 @@ import { getSettings, listCurrentSlots } from '../db/repo';
 let db: DietDB;
 const today = toLocalDate(new Date());
 
+// La regla de "30 min antes" depende de la hora: los tests se ejecutan como si
+// fuesen las 23:00 de hoy (todas las comidas abiertas), sea cual sea la hora real.
+beforeEach(() => {
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(y, m - 1, d, 23, 0));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(async () => {
   db = new DietDB(`test-${crypto.randomUUID()}`);
   await db.open();

@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { useEvening } from './clock';
+
+test.beforeEach(async ({ page }) => {
+  await useEvening(page);
+});
 
 test('funciona sin conexión una vez instalada la caché', async ({ page, context }) => {
   await page.goto('/');

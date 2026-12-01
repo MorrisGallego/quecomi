@@ -11,6 +11,17 @@ import { monthTitle, yearMonthOf } from '../lib/calendar';
 let db: DietDB;
 const today = toLocalDate(new Date());
 
+// La regla de "30 min antes" depende de la hora: los tests se ejecutan como si
+// fuesen las 23:00 de hoy (todas las comidas abiertas), sea cual sea la hora real.
+beforeEach(() => {
+  const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(y, m - 1, d, 23, 0));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(async () => {
   db = new DietDB(`test-${crypto.randomUUID()}`);
   await db.open();
@@ -184,5 +195,28 @@ describe('registros fuera de horario', () => {
     expect(within(d2).getByLabelText('Qué ha sido (opcional)')).toHaveValue('Picoteo');
     await user.click(within(d2).getByRole('button', { name: 'Borrar' }));
     await waitFor(() => expect(screen.queryByRole('link', { name: /Picoteo/ })).toBeNull());
+  });
+});
+
+describe('comidas que aún no se han abierto', () => {
+  it('a las 10:00 la comida de las 14:00 está bloqueada y el editor lo explica', async () => {
+    const [y, m, d] = today.split('-').map(Number) as [number, number, number];
+    vi.setSystemTime(new Date(y, m - 1, d, 10, 0));
+    const slots = await listCurrentSlots(db, today);
+    const comida = slots.find((s) => s.name === 'Comida')!;
+    renderAt(`/dia/${today}`);
+
+    expect(await screen.findByText('Podrás registrarla desde las 13:30')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Comida/ })).toBeNull();
+    // Media mañana (11:00) ya está abierta a las 10:30, no a las 10:00.
+    expect(screen.queryByRole('link', { name: /Media mañana/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Desayuno/ })).toBeInTheDocument();
+
+    // Entrando por enlace directo, el editor no deja registrar.
+    renderAt(`/dia/${today}/comida/${comida.id}`);
+    await waitFor(() =>
+      expect(screen.getByRole('dialog')).toHaveTextContent('Podrás registrarla desde las 13:30'),
+    );
+    expect(screen.queryByLabelText('Qué has comido')).toBeNull();
   });
 });

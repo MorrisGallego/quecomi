@@ -4,6 +4,7 @@ import {
   entriesForDate,
   getDayLog,
   listCurrentSlots,
+  listHistory,
   saveMeal,
   slotStatus,
   updateDayLog,
@@ -116,6 +117,17 @@ describe('slotStatus', () => {
     expect(slotStatus(slot, undefined, D, at(14, 1), D)).toBe('late');
   });
 
+  it('bloqueada hasta 30 min antes de su hora; se abre a las 13:30', () => {
+    expect(slotStatus(slot, undefined, D, at(8), D)).toBe('locked');
+    expect(slotStatus(slot, undefined, D, at(13, 29), D)).toBe('locked');
+    expect(slotStatus(slot, undefined, D, at(13, 30), D)).toBe('pending');
+    // Si ya hay registro (p. ej. desde otro móvil), no se bloquea.
+    const entry = { id: 'e' } as Parameters<typeof slotStatus>[1];
+    expect(slotStatus(slot, entry, D, at(8), D)).toBe('done');
+    // Los días pasados nunca se bloquean.
+    expect(slotStatus(slot, undefined, '2026-11-29', at(8), D)).toBe('late');
+  });
+
   it('días pasados atrasados y futuros pendientes', () => {
     expect(slotStatus(slot, undefined, '2026-11-29', at(9), D)).toBe('late');
     expect(slotStatus(slot, undefined, '2026-12-01', at(23), D)).toBe('pending');
@@ -148,5 +160,31 @@ describe('registros fuera de horario', () => {
     await expect(
       saveMeal(db, { date: D, slotId: newExtraSlotId(), description: 'x' }),
     ).rejects.toThrow('hora');
+  });
+});
+
+describe('historial', () => {
+  it('pagina de lo más reciente a lo más antiguo y omite los borrados', async () => {
+    const [a, b] = await listCurrentSlots(db, D);
+    await saveMeal(db, { date: '2026-11-28', slotId: a!.id, description: 'Viejo' });
+    await saveMeal(db, { date: D, slotId: b!.id, description: 'Media mañana' });
+    await saveMeal(db, { date: D, slotId: a!.id, description: 'Desayuno' });
+    await saveMeal(db, { date: '2026-11-29', slotId: a!.id, description: 'Borrado' });
+    await deleteMeal(db, '2026-11-29', a!.id);
+
+    const first = await listHistory(db, { limit: 2 });
+    expect(first.hasMore).toBe(true);
+    expect(first.days.map((d) => d.date)).toEqual([D]);
+    expect(first.days[0]!.items.map((i) => i.entry.description)).toEqual([
+      'Desayuno',
+      'Media mañana',
+    ]);
+    expect(first.days[0]!.items[0]!.name).toBe('Desayuno');
+
+    const all = await listHistory(db, { limit: 10 });
+    expect(all.hasMore).toBe(false);
+    expect(all.days.map((d) => d.date)).toEqual([D, '2026-11-28']);
+
+    expect((await listHistory(db, { limit: 10, query: 'VIEJO' })).days).toHaveLength(1);
   });
 });

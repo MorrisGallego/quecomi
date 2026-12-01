@@ -13,6 +13,7 @@ import {
   type MealEntry,
   type MealSlot,
   type Settings,
+  SLOT_OPENS_BEFORE_MIN,
   slotsForDay,
   timeToMinutes,
   uuidv7,
@@ -296,9 +297,12 @@ export async function updateDayLog(
   });
 }
 
-export type SlotStatus = 'done' | 'late' | 'pending';
+export type SlotStatus = 'done' | 'late' | 'pending' | 'locked';
 
-/** Estado de una franja: registrada, atrasada (ya pasó su hora) o pendiente. */
+/**
+ * Estado de una franja: registrada, atrasada (ya pasó su hora), pendiente o
+ * bloqueada (hoy, y aún faltan más de 30 min: todavía no se puede registrar).
+ */
 export function slotStatus(
   slot: Pick<MealSlot, 'time'>,
   entry: MealEntry | undefined,
@@ -310,7 +314,9 @@ export function slotStatus(
   if (date < today) return 'late';
   if (date > today) return 'pending';
   const minutes = now.getHours() * 60 + now.getMinutes();
-  return minutes > timeToMinutes(slot.time) ? 'late' : 'pending';
+  const at = timeToMinutes(slot.time);
+  if (minutes < at - SLOT_OPENS_BEFORE_MIN) return 'locked';
+  return minutes > at ? 'late' : 'pending';
 }
 
 // ─── Constancia ─────────────────────────────────────────────────────────────
@@ -341,3 +347,61 @@ export async function streakStats(db: DietDB, today: LocalDate): Promise<StreakS
   const completeDays = [...days.keys()].filter(complete).length;
   return { completeDays, streak };
 }
+
+// ─── Historial ────────────────────────────────────────────────────────────────
+
+export interface HistoryItem {
+  entry: MealEntry;
+  /** Nombre de la comida configurada o del registro extraordinario. */
+  name: string;
+  time: LocalTime;
+}
+
+export interface HistoryDay {
+  date: LocalDate;
+  items: HistoryItem[];
+}
+
+/**
+ * Tomas registradas, de la más reciente a la más antigua, agrupadas por día
+ * (dentro de cada día, por hora). `limit` acota el número de tomas; `query`
+ * filtra por texto en la descripción o el nombre, sin distinguir tildes.
+ * `hasMore` indica si quedan tomas más antiguas por cargar.
+ */
+export async function listHistory(
+  db: DietDB,
+  { limit, query = '' }: { limit: number; query?: string },
+): Promise<{ days: HistoryDay[]; hasMore: boolean }> {
+  const slots = new Map((await db.slots.toArray()).map((s) => [s.id, s]));
+  const nameOf = (e: MealEntry) => e.extra?.name || slots.get(e.slotId)?.name || 'Comida';
+  const q = normalize(query.trim());
+  const rows = await db.entries
+    .orderBy('date')
+    .reverse()
+    .filter((e) => !e.deleted && (!q || normalize(`${nameOf(e)} ${e.description}`).includes(q)))
+    .limit(limit + 1)
+    .toArray();
+
+  const hasMore = rows.length > limit;
+  const byDate = new Map<LocalDate, HistoryItem[]>();
+  for (const entry of rows.slice(0, limit)) {
+    const items = byDate.get(entry.date) ?? [];
+    items.push({
+      entry,
+      name: nameOf(entry),
+      time: entry.extra?.time ?? slots.get(entry.slotId)?.time ?? '',
+    });
+    byDate.set(entry.date, items);
+  }
+  const days = [...byDate].map(([date, items]) => ({
+    date,
+    items: items.sort((a, b) => a.time.localeCompare(b.time)),
+  }));
+  return { days, hasMore };
+}
+
+const normalize = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();

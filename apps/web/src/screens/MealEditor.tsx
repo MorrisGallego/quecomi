@@ -1,11 +1,11 @@
-import { isExtraSlotId, type MealEntry, type MealSlot } from '@diet/shared';
+import { isExtraSlotId, type MealEntry, type MealSlot, slotOpensAt } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Camera, Images, LoaderCircle, Trash2, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Sheet, useCloseTo } from '../components/Sheet';
 import { useDb } from '../db/DbContext';
-import { deleteMeal, newExtraSlotId, saveMeal } from '../db/repo';
+import { deleteMeal, newExtraSlotId, saveMeal, slotStatus } from '../db/repo';
 import { compressPhoto } from '../lib/photo';
 import { useObjectUrl } from '../lib/useObjectUrl';
 import { useNow } from '../lib/useToday';
@@ -34,11 +34,31 @@ export function MealEditor({ newExtra = false }: { newExtra?: boolean }) {
     return { slot, entry: live, photoBlob: photo?.blob };
   }, [db, date, slotId, extra]);
 
+  const { now, today } = useNow();
   const ready = data && (extra ? newExtra || data.entry : data.slot);
+  // Comida planificada de hoy que aún no se ha abierto (y sin nada registrado).
+  const locked = !!data?.slot && slotStatus(data.slot, data.entry, date, now, today) === 'locked';
 
   return (
     <Sheet labelledBy="meal-editor-title" onClose={close}>
-      {ready ? (
+      {ready && locked && data.slot ? (
+        <div className="py-2 text-center">
+          <h2 id="meal-editor-title" className="text-base font-medium">
+            {data.slot.name} · {data.slot.time}
+          </h2>
+          <p className="mt-2 text-sm text-ink-muted">
+            Podrás registrarla desde las {slotOpensAt(data.slot.time)}. Si has comido algo antes,
+            añádelo como algo fuera de horario.
+          </p>
+          <button
+            type="button"
+            onClick={close}
+            className="mt-4 h-11 w-full rounded-lg border border-line text-sm active:bg-neutral-bg"
+          >
+            Entendido
+          </button>
+        </div>
+      ) : ready ? (
         <EditorForm
           key={data.entry?.updatedAt ?? 'new'}
           date={date}

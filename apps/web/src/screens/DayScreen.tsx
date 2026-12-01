@@ -1,11 +1,11 @@
-import { addDays, type MealEntry, type MealSlot } from '@diet/shared';
+import { addDays, type MealEntry, type MealSlot, slotOpensAt } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ChevronLeft,
   ChevronRight,
   Circle,
   CircleCheck,
-  ImageIcon,
+  Clock,
   NotebookPen,
   Plus,
   Sparkles,
@@ -14,12 +14,12 @@ import {
 import { useState } from 'react';
 import { Link, Navigate, Outlet, useNavigate, useParams } from 'react-router';
 import { CalendarPicker } from '../components/CalendarPicker';
+import { MealThumb } from '../components/MealThumb';
 import { ProgressRing } from '../components/ProgressRing';
 import { StreakBadge } from '../components/StreakBadge';
 import { useDb } from '../db/DbContext';
 import { loadDay, type SlotStatus, slotStatus, streakStats } from '../db/repo';
 import { daySubtitle, dayTitle, isValidLocalDate } from '../lib/format';
-import { useObjectUrl } from '../lib/useObjectUrl';
 import { useNow } from '../lib/useToday';
 import { DayLogSection } from './DayLogSection';
 
@@ -167,30 +167,6 @@ function mergeByTime(slots: MealSlot[], extras: MealEntry[]): ListItem[] {
   return items.sort((a, b) => a.time.localeCompare(b.time));
 }
 
-function Thumb({ entry, fallback }: { entry: MealEntry | undefined; fallback: React.ReactNode }) {
-  const db = useDb();
-  const thumb = useLiveQuery(
-    async () => (entry?.photoId ? (await db.photos.get(entry.photoId))?.thumb : undefined),
-    [db, entry?.photoId],
-  );
-  const thumbUrl = useObjectUrl(thumb);
-  return (
-    <div
-      className={`flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
-        entry ? 'bg-warn-bg text-warn' : 'bg-neutral-bg text-ink-muted'
-      }`}
-    >
-      {thumbUrl ? (
-        <img src={thumbUrl} alt="" className="size-full object-cover" />
-      ) : entry?.photoId ? (
-        <ImageIcon size={20} aria-hidden />
-      ) : (
-        fallback
-      )}
-    </div>
-  );
-}
-
 /** Registro extraordinario: fuera de las comidas configuradas, no cuenta para el progreso. */
 function ExtraCard({ entry }: { entry: MealEntry }) {
   return (
@@ -198,7 +174,7 @@ function ExtraCard({ entry }: { entry: MealEntry }) {
       to={`comida/${encodeURIComponent(entry.slotId)}`}
       className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
     >
-      <Thumb entry={entry} fallback={<Sparkles size={20} aria-hidden />} />
+      <MealThumb entry={entry} fallback={<Sparkles size={20} aria-hidden />} />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate font-medium">{entry.extra?.name}</span>
@@ -224,6 +200,29 @@ function MealCard({
   entry: MealEntry | undefined;
   status: SlotStatus;
 }) {
+  // Todavía no se puede registrar: faltan más de 30 min para su hora.
+  if (status === 'locked') {
+    return (
+      <div
+        aria-disabled="true"
+        className="flex items-center gap-3 rounded-xl border border-dashed border-line p-2.5"
+      >
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-neutral-bg text-ink-muted">
+          <Clock size={20} aria-hidden />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="font-medium text-ink-muted">{slot.name}</span>
+            <span className="text-xs text-ink-muted">{slot.time}</span>
+          </div>
+          <p className="truncate text-xs text-ink-muted">
+            Podrás registrarla desde las {slotOpensAt(slot.time)}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const subtitle =
     entry?.description ||
     (entry?.photoId ? 'Foto sin descripción' : status === 'late' ? 'Pendiente' : 'Sin registrar');
@@ -233,7 +232,7 @@ function MealCard({
       to={`comida/${slot.id}`}
       className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
     >
-      <Thumb
+      <MealThumb
         entry={entry}
         fallback={entry ? <NotebookPen size={20} aria-hidden /> : <Plus size={20} aria-hidden />}
       />

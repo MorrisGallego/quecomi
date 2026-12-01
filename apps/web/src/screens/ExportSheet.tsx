@@ -1,7 +1,8 @@
 import { addDays } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Download, Dumbbell, Eye, FileText, LoaderCircle, Share2 } from 'lucide-react';
+import { Download, Dumbbell, Eye, FileText, LoaderCircle, Share2, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { Sheet, useCloseTo } from '../components/Sheet';
 import { Switch } from '../components/Switch';
 import { useDb } from '../db/DbContext';
 import { canShareFile, downloadFile, shareFile } from '../lib/files';
@@ -36,7 +37,30 @@ const OPTION_LABELS: { key: keyof ReportOptions; label: string }[] = [
 
 const dayShort = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric' });
 
-export function ExportScreen() {
+/** Hoja para generar el PDF para la nutricionista: `/historial/exportar`. */
+export function ExportSheet() {
+  const close = useCloseTo('/historial');
+  return (
+    <Sheet labelledBy="export-title" onClose={close}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 id="export-title" className="text-base font-medium">
+          Exportar PDF
+        </h2>
+        <button
+          type="button"
+          onClick={close}
+          aria-label="Cerrar"
+          className="-mr-2 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
+        >
+          <X size={20} />
+        </button>
+      </div>
+      <ExportForm />
+    </Sheet>
+  );
+}
+
+function ExportForm() {
   const db = useDb();
   const { today } = useNow();
   const fromId = useId();
@@ -107,12 +131,10 @@ export function ExportScreen() {
 
   return (
     <>
-      <h1 className="mb-4 text-xl font-medium">Exportar</h1>
-
       <section aria-labelledby="period-title" className="rounded-xl border border-line bg-card p-3">
-        <h2 id="period-title" className="mb-2 text-sm text-ink-muted">
+        <h3 id="period-title" className="mb-2 text-sm text-ink-muted">
           Periodo
-        </h2>
+        </h3>
         <fieldset aria-labelledby="period-title" className="grid grid-cols-4 gap-1.5">
           {PRESETS.map((p) => (
             <label
@@ -194,9 +216,9 @@ export function ExportScreen() {
 
       {report && report.days.length > 0 && (
         <section aria-labelledby="preview-title" className="mt-4">
-          <h2 id="preview-title" className="mb-2 text-sm text-ink-muted">
+          <h3 id="preview-title" className="mb-2 text-sm text-ink-muted">
             Resumen por día
-          </h2>
+          </h3>
           <ul className="flex flex-wrap gap-1.5">
             {report.days.map((d) => (
               <li

@@ -1,5 +1,5 @@
 import { toLocalDate } from '@diet/shared';
-import { FileDown, House, type LucideIcon, Settings } from 'lucide-react';
+import { History, House, type LucideIcon, Settings } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { UpdatePrompt } from './UpdatePrompt';
 
@@ -19,7 +19,12 @@ export function Layout() {
       Icon: House,
       match: (p) => p.startsWith('/dia/'),
     },
-    { to: '/exportar', label: 'Exportar', Icon: FileDown, match: (p) => p === '/exportar' },
+    {
+      to: '/historial',
+      label: 'Historial',
+      Icon: History,
+      match: (p) => p.startsWith('/historial'),
+    },
     { to: '/ajustes', label: 'Ajustes', Icon: Settings, match: (p) => p.startsWith('/ajustes') },
   ];
 

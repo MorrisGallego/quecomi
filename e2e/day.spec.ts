@@ -1,4 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { TODAY, useEvening } from './clock';
+
+test.beforeEach(async ({ page }) => {
+  await useEvening(page);
+});
 
 const PHOTO = 'apps/web/public/pwa-192x192.png';
 
@@ -66,7 +71,7 @@ test('configurar comidas se refleja en el día y en el calendario', async ({ pag
   await expect(page).toHaveURL(/\/dia\/\d{4}-\d{2}-01$/);
 });
 
-test('generar el PDF para la nutricionista', async ({ page }) => {
+test('ver el historial y generar el PDF para la nutricionista', async ({ page }) => {
   await page.goto('/');
   await page
     .getByRole('link', { name: /Comida/ })
@@ -75,7 +80,11 @@ test('generar el PDF para la nutricionista', async ({ page }) => {
   await page.getByRole('dialog').getByLabel('Qué has comido').fill('Lentejas');
   await page.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click();
 
+  // El historial lista la toma; desde ahí se exporta.
+  await page.getByRole('navigation').getByRole('link', { name: 'Historial' }).click();
+  await expect(page.getByRole('region', { name: 'Hoy' })).toContainText('Lentejas');
   await page.getByRole('link', { name: 'Exportar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Exportar PDF' })).toBeVisible();
   await expect(page.getByText(/1 de 35 comidas/)).toBeVisible();
   await page.getByRole('button', { name: /Generar PDF/ }).click();
   await expect(page.getByText(/diario-comidas_.*\.pdf/)).toBeVisible({ timeout: 20_000 });
@@ -101,9 +110,7 @@ test('registrar algo fuera de horario y no poder abrir días futuros', async ({ 
   await expect(page.getByRole('img', { name: '0 de 5 comidas registradas' })).toBeVisible();
 
   // Mañana no existe todavía: vuelve a hoy.
-  const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', {
-    timeZone: 'Europe/Madrid',
-  });
+  const tomorrow = new Date(Date.parse(TODAY) + 86_400_000).toISOString().slice(0, 10);
   await page.goto(`/dia/${tomorrow}`);
   await expect(page.getByRole('heading', { name: 'Hoy' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Día siguiente' })).toHaveCount(0);
@@ -124,4 +131,13 @@ test('el calendario carga meses anteriores al desplazarse hacia arriba', async (
     await page.waitForTimeout(150);
   }
   await expect.poll(() => months.count()).toBeGreaterThan(before);
+});
+
+test('las comidas planificadas se abren 30 min antes de su hora', async ({ page }) => {
+  // 09:00 UTC = 10:00 u 11:00 en Madrid: Comida (14:00) aún bloqueada.
+  await page.clock.setSystemTime(new Date(`${TODAY}T09:00:00Z`));
+  await page.goto('/');
+  await expect(page.getByText('Podrás registrarla desde las 13:30')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Comida/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Desayuno/ })).toBeVisible();
 });

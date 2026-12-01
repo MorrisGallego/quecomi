@@ -19,3 +19,17 @@ export function addDays(date: LocalDate, days: number): LocalDate {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return toLocalDate(new Date(y, m - 1, d + days));
 }
+
+/** Hora HH:mm a partir de minutos desde medianoche (acotada a 00:00–23:59). */
+export function minutesToTime(min: number): LocalTime {
+  const m = Math.max(0, Math.min(23 * 60 + 59, Math.round(min)));
+  return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+}
+
+/** Una comida planificada se puede registrar desde este margen antes de su hora. */
+export const SLOT_OPENS_BEFORE_MIN = 30;
+
+/** Hora a partir de la cual se puede registrar una comida de hoy ("13:30" para las 14:00). */
+export function slotOpensAt(time: LocalTime): LocalTime {
+  return minutesToTime(timeToMinutes(time) - SLOT_OPENS_BEFORE_MIN);
+}

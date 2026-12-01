@@ -1,5 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { useEvening } from './clock';
+
+test.beforeEach(async ({ page }) => {
+  await useEvening(page);
+});
 
 /** Violaciones de accesibilidad graves (WCAG 2.x A/AA). */
 async function seriousViolations(page: Page) {
@@ -12,7 +17,7 @@ async function seriousViolations(page: Page) {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  for (const path of ['/', '/exportar', '/ajustes']) {
+  for (const path of ['/', '/historial', '/historial/exportar', '/ajustes']) {
     test(`accesibilidad (${scheme}): ${path}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto(path);
@@ -50,7 +55,7 @@ test('cabeceras de seguridad y sin violaciones de la CSP', async ({ page }) => {
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['referrer-policy']).toBe('no-referrer');
 
-  for (const path of ['/exportar', '/ajustes', '/ajustes/cuenta/crear']) {
+  for (const path of ['/historial/exportar', '/ajustes', '/ajustes/cuenta/crear']) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
   }
