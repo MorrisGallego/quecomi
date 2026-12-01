@@ -1,7 +1,6 @@
 import { addDays, type MealEntry, type MealSlot } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Circle,
@@ -9,6 +8,8 @@ import {
   ImageIcon,
   NotebookPen,
   Plus,
+  Sparkles,
+  Undo2,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, Navigate, Outlet, useNavigate, useParams } from 'react-router';
@@ -37,23 +38,25 @@ export function DayScreen() {
   // La constancia siempre se mide hasta hoy, se esté viendo el día que sea.
   const stats = useLiveQuery(() => streakStats(db, today), [db, today]);
 
-  if (!valid) return <Navigate to={`/dia/${today}`} replace />;
+  // Días no válidos o futuros: no se puede registrar nada todavía.
+  if (!valid || date > today) return <Navigate to={`/dia/${today}`} replace />;
 
   const done = data ? data.slots.filter((s) => data.entries.has(s.id)).length : 0;
   const total = data?.slots.length ?? 0;
-  const title = dayTitle(date, today, addDays(today, -1), addDays(today, 1));
+  const title = dayTitle(date, today, addDays(today, -1));
+  const isToday = date === today;
   const toggleCalendar = () => setCalendarOpen((o) => !o);
 
   return (
     <>
       <header className="mb-4 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center">
             <Link
               to={`/dia/${addDays(date, -1)}`}
               replace
               aria-label="Día anterior"
-              className="-ml-2 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
+              className="-ml-2 shrink-0 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
             >
               <ChevronLeft size={20} />
             </Link>
@@ -63,31 +66,42 @@ export function DayScreen() {
                 onClick={toggleCalendar}
                 aria-expanded={calendarOpen}
                 aria-describedby="calendar-hint"
-                className="flex items-center gap-1 rounded-lg px-1 text-xl font-medium active:bg-neutral-bg"
+                className="flex max-w-full items-center gap-1 rounded-lg px-1 text-xl font-medium active:bg-neutral-bg"
               >
-                <span className="truncate">{title}</span>
-                <ChevronDown
-                  size={18}
-                  aria-hidden
-                  className={`shrink-0 text-ink-muted transition-transform ${
-                    calendarOpen ? 'rotate-180' : ''
-                  }`}
-                />
+                <span className="min-w-0 truncate">{title}</span>
               </button>
             </h1>
             <span id="calendar-hint" className="sr-only">
               {calendarOpen ? 'Cerrar el calendario' : 'Abrir el calendario'}
             </span>
-            <Link
-              to={`/dia/${addDays(date, 1)}`}
-              replace
-              aria-label="Día siguiente"
-              className="rounded-full p-2 text-ink-muted active:bg-neutral-bg"
-            >
-              <ChevronRight size={20} />
-            </Link>
+            {isToday ? (
+              // No hay días futuros: la flecha queda inactiva en hoy.
+              <span aria-hidden className="shrink-0 p-2 text-line">
+                <ChevronRight size={20} />
+              </span>
+            ) : (
+              <Link
+                to={`/dia/${addDays(date, 1)}`}
+                replace
+                aria-label="Día siguiente"
+                className="shrink-0 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
+              >
+                <ChevronRight size={20} />
+              </Link>
+            )}
           </div>
-          <p className="text-xs text-ink-muted">{longDate(date)}</p>
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="min-w-0 truncate text-xs text-ink-muted">{longDate(date)}</p>
+            {!isToday && (
+              <Link
+                to={`/dia/${today}`}
+                replace
+                className="flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-2 py-0.5 text-xs font-medium text-accent"
+              >
+                <Undo2 size={12} aria-hidden /> Hoy
+              </Link>
+            )}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {stats && <StreakBadge stats={stats} expanded={calendarOpen} onClick={toggleCalendar} />}
@@ -110,24 +124,94 @@ export function DayScreen() {
       {data && (
         <>
           <ul className="flex flex-col gap-2">
-            {data.slots.map((slot) => (
-              <li key={slot.id}>
-                <MealCard
-                  slot={slot}
-                  entry={data.entries.get(slot.id)}
-                  status={slotStatus(slot, data.entries.get(slot.id), date, now, today)}
-                />
-              </li>
-            ))}
+            {mergeByTime(data.slots, data.extras).map((item) =>
+              item.kind === 'slot' ? (
+                <li key={item.slot.id}>
+                  <MealCard
+                    slot={item.slot}
+                    entry={data.entries.get(item.slot.id)}
+                    status={slotStatus(item.slot, data.entries.get(item.slot.id), date, now, today)}
+                  />
+                </li>
+              ) : (
+                <li key={item.entry.id}>
+                  <ExtraCard entry={item.entry} />
+                </li>
+              ),
+            )}
           </ul>
+          <Link
+            to="extra"
+            className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line text-sm text-ink-muted active:bg-neutral-bg"
+          >
+            <Plus size={16} aria-hidden /> Añadir algo fuera de horario
+          </Link>
 
-          <h2 className="mt-6 mb-2 font-medium">Tu día</h2>
           <DayLogSection key={date} initial={data.dayLog} />
         </>
       )}
 
       <Outlet />
     </>
+  );
+}
+
+type ListItem = { kind: 'slot'; slot: MealSlot } | { kind: 'extra'; entry: MealEntry };
+
+/** Comidas configuradas y extraordinarias, ordenadas por hora. */
+function mergeByTime(slots: MealSlot[], extras: MealEntry[]): ListItem[] {
+  const items: (ListItem & { time: string })[] = [
+    ...slots.map((slot) => ({ kind: 'slot' as const, slot, time: slot.time })),
+    ...extras.map((entry) => ({ kind: 'extra' as const, entry, time: entry.extra?.time ?? '' })),
+  ];
+  return items.sort((a, b) => a.time.localeCompare(b.time));
+}
+
+function Thumb({ entry, fallback }: { entry: MealEntry | undefined; fallback: React.ReactNode }) {
+  const db = useDb();
+  const thumb = useLiveQuery(
+    async () => (entry?.photoId ? (await db.photos.get(entry.photoId))?.thumb : undefined),
+    [db, entry?.photoId],
+  );
+  const thumbUrl = useObjectUrl(thumb);
+  return (
+    <div
+      className={`flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
+        entry ? 'bg-warn-bg text-warn' : 'bg-neutral-bg text-ink-muted'
+      }`}
+    >
+      {thumbUrl ? (
+        <img src={thumbUrl} alt="" className="size-full object-cover" />
+      ) : entry?.photoId ? (
+        <ImageIcon size={20} aria-hidden />
+      ) : (
+        fallback
+      )}
+    </div>
+  );
+}
+
+/** Registro extraordinario: fuera de las comidas configuradas, no cuenta para el progreso. */
+function ExtraCard({ entry }: { entry: MealEntry }) {
+  return (
+    <Link
+      to={`comida/${encodeURIComponent(entry.slotId)}`}
+      className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
+    >
+      <Thumb entry={entry} fallback={<Sparkles size={20} aria-hidden />} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="truncate font-medium">{entry.extra?.name}</span>
+          <span className="shrink-0 text-xs text-ink-muted">{entry.extra?.time}</span>
+        </div>
+        <p className="truncate text-xs text-ink-muted">
+          {entry.description || 'Foto sin descripción'}
+        </p>
+      </div>
+      <span className="shrink-0 rounded-full bg-neutral-bg px-2 py-0.5 text-[11px] text-ink-muted">
+        Extra
+      </span>
+    </Link>
   );
 }
 
@@ -140,13 +224,6 @@ function MealCard({
   entry: MealEntry | undefined;
   status: SlotStatus;
 }) {
-  const db = useDb();
-  const thumb = useLiveQuery(
-    async () => (entry?.photoId ? (await db.photos.get(entry.photoId))?.thumb : undefined),
-    [db, entry?.photoId],
-  );
-  const thumbUrl = useObjectUrl(thumb);
-
   const subtitle =
     entry?.description ||
     (entry?.photoId ? 'Foto sin descripción' : status === 'late' ? 'Pendiente' : 'Sin registrar');
@@ -156,21 +233,10 @@ function MealCard({
       to={`comida/${slot.id}`}
       className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
     >
-      <div
-        className={`flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
-          entry ? 'bg-warn-bg text-warn' : 'bg-neutral-bg text-ink-muted'
-        }`}
-      >
-        {thumbUrl ? (
-          <img src={thumbUrl} alt="" className="size-full object-cover" />
-        ) : entry?.photoId ? (
-          <ImageIcon size={20} aria-hidden />
-        ) : entry ? (
-          <NotebookPen size={20} aria-hidden />
-        ) : (
-          <Plus size={20} aria-hidden />
-        )}
-      </div>
+      <Thumb
+        entry={entry}
+        fallback={entry ? <NotebookPen size={20} aria-hidden /> : <Plus size={20} aria-hidden />}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-medium">{slot.name}</span>

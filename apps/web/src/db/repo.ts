@@ -5,6 +5,9 @@ import {
   type DayProgress,
   DEFAULT_SETTINGS,
   dayProgress,
+  EXTRA_PREFIX,
+  hasActivity,
+  isExtraSlotId,
   type LocalDate,
   type LocalTime,
   type MealEntry,
@@ -48,7 +51,11 @@ export async function loadDay(db: DietDB, date: LocalDate) {
     getDayLog(db, date),
   ]);
   const slots = slotsForDay(allSlots, date, new Set(entries.keys()));
-  return { slots, entries, dayLog };
+  // Registros extraordinarios, ordenados por hora (no cuentan para el progreso).
+  const extras = [...entries.values()]
+    .filter((e) => e.extra)
+    .sort((a, b) => (a.extra?.time ?? '').localeCompare(b.extra?.time ?? ''));
+  return { slots, entries, extras, dayLog };
 }
 
 export interface SlotInput {
@@ -145,11 +152,13 @@ export async function updateSettings(
 
 export interface RangeSummary {
   /** Progreso por día (solo días con algún registro o datos del día). */
-  days: Map<LocalDate, DayProgress & { gym: boolean }>;
+  /** `active`: hubo actividad física. */
+  days: Map<LocalDate, DayProgress & { active: boolean }>;
   completeDays: number;
   /** Días con al menos una comida registrada. */
   loggedDays: number;
-  gymDays: number;
+  /** Días con actividad física. */
+  activeDays: number;
   avgStress?: number;
   avgWorkload?: number;
 }
@@ -178,7 +187,8 @@ export async function summarizeRange(
   const days: RangeSummary['days'] = new Map();
   for (const date of new Set([...logged.keys(), ...logByDate.keys()])) {
     const p = dayProgress(slots, date, logged.get(date) ?? new Set());
-    days.set(date, { ...p, gym: logByDate.get(date)?.gym ?? false });
+    const log = logByDate.get(date);
+    days.set(date, { ...p, active: log ? hasActivity(log) : false });
   }
 
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : undefined);
@@ -187,7 +197,7 @@ export async function summarizeRange(
     days,
     completeDays: values.filter((d) => d.total > 0 && d.done >= d.total).length,
     loggedDays: values.filter((d) => d.done > 0).length,
-    gymDays: values.filter((d) => d.gym).length,
+    activeDays: values.filter((d) => d.active).length,
     avgStress: avg(logs.flatMap((l) => (l.stress ? [l.stress] : []))),
     avgWorkload: avg(logs.flatMap((l) => (l.workload ? [l.workload] : []))),
   };
@@ -199,13 +209,21 @@ export interface SaveMealInput {
   description: string;
   /** `undefined` = no tocar la foto; `null` = quitarla; Photo = reemplazarla. */
   photo?: Pick<Photo, 'blob' | 'thumb'> | null;
+  /** Para registros extraordinarios (`slotId` con prefijo `extra:`). */
+  extra?: { name: string; time: LocalTime };
 }
+
+/** Identificador para un registro extraordinario nuevo. */
+export const newExtraSlotId = () => `${EXTRA_PREFIX}${uuidv7()}`;
 
 /** Crea o actualiza el registro de una franja en un día. */
 export async function saveMeal(db: DietDB, input: SaveMealInput): Promise<MealEntry> {
   const description = input.description.trim();
   if (!description && !input.photo) {
     throw new Error('Añade una descripción o una foto');
+  }
+  if (isExtraSlotId(input.slotId) && !input.extra) {
+    throw new Error('Falta la hora del registro extraordinario');
   }
   return db.transaction('rw', db.entries, db.photos, async () => {
     const now = Date.now();
@@ -227,6 +245,9 @@ export async function saveMeal(db: DietDB, input: SaveMealInput): Promise<MealEn
       slotId: input.slotId,
       description,
       photoId,
+      ...(input.extra && {
+        extra: { name: input.extra.name.trim() || 'Extra', time: input.extra.time },
+      }),
       createdAt: existing && !existing.deleted ? existing.createdAt : now,
       updatedAt: now,
       deleted: false,

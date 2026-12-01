@@ -17,7 +17,10 @@ export const routes: RouteObject[] = [
       {
         path: 'dia/:date',
         element: <DayScreen />,
-        children: [{ path: 'comida/:slotId', element: <MealEditor /> }],
+        children: [
+          { path: 'comida/:slotId', element: <MealEditor /> },
+          { path: 'extra', element: <MealEditor newExtra /> },
+        ],
       },
       // El historial ahora es el calendario de la pantalla del día.
       { path: 'historial', element: <TodayRedirect /> },

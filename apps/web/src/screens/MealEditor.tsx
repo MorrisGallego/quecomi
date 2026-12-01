@@ -1,35 +1,48 @@
-import type { MealEntry, MealSlot } from '@diet/shared';
+import { isExtraSlotId, type MealEntry, type MealSlot } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Camera, Images, LoaderCircle, Trash2, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Sheet, useCloseTo } from '../components/Sheet';
 import { useDb } from '../db/DbContext';
-import { deleteMeal, saveMeal } from '../db/repo';
+import { deleteMeal, newExtraSlotId, saveMeal } from '../db/repo';
 import { compressPhoto } from '../lib/photo';
 import { useObjectUrl } from '../lib/useObjectUrl';
+import { useNow } from '../lib/useToday';
 
-export function MealEditor() {
-  const { date = '', slotId = '' } = useParams();
+/**
+ * Editor de una comida: `/dia/:date/comida/:slotId` (comida configurada o
+ * extraordinaria ya creada) o `/dia/:date/extra` (extraordinaria nueva).
+ */
+export function MealEditor({ newExtra = false }: { newExtra?: boolean }) {
+  const params = useParams();
+  const date = params.date ?? '';
   const db = useDb();
   const close = useCloseTo(`/dia/${date}`);
+  // El id de un extraordinario nuevo se fija al abrir (estable mientras se edita).
+  const [freshId] = useState(newExtraSlotId);
+  const slotId = newExtra ? freshId : (params.slotId ?? '');
+  const extra = isExtraSlotId(slotId);
 
   const data = useLiveQuery(async () => {
     const [slot, entry] = await Promise.all([
-      db.slots.get(slotId),
+      extra ? undefined : db.slots.get(slotId),
       db.entries.where({ date, slotId }).first(),
     ]);
     const live = entry && !entry.deleted ? entry : undefined;
     const photo = live?.photoId ? await db.photos.get(live.photoId) : undefined;
     return { slot, entry: live, photoBlob: photo?.blob };
-  }, [db, date, slotId]);
+  }, [db, date, slotId, extra]);
+
+  const ready = data && (extra ? newExtra || data.entry : data.slot);
 
   return (
     <Sheet labelledBy="meal-editor-title" onClose={close}>
-      {data?.slot ? (
+      {ready ? (
         <EditorForm
           key={data.entry?.updatedAt ?? 'new'}
           date={date}
+          slotId={slotId}
           slot={data.slot}
           entry={data.entry}
           photoBlob={data.photoBlob}
@@ -46,21 +59,36 @@ export function MealEditor() {
 
 type PhotoState = { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; blob: Blob; thumb: Blob };
 
+const pad = (n: number) => String(n).padStart(2, '0');
+
 function EditorForm({
   date,
+  slotId,
   slot,
   entry,
   photoBlob,
   onDone,
 }: {
   date: string;
-  slot: MealSlot;
+  slotId: string;
+  /** Comida configurada; ausente en los registros extraordinarios. */
+  slot: MealSlot | undefined;
   entry: MealEntry | undefined;
   photoBlob: Blob | undefined;
   onDone: () => void;
 }) {
   const db = useDb();
   const textId = useId();
+  const nameId = useId();
+  const timeId = useId();
+  const { now, today } = useNow();
+  const isExtra = !slot;
+  const [name, setName] = useState(entry?.extra?.name ?? '');
+  const [time, setTime] = useState(
+    entry?.extra?.time ??
+      (date === today ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : '12:00'),
+  );
+  const label = slot?.name ?? (name.trim() || 'Fuera de horario');
   const [description, setDescription] = useState(entry?.description ?? '');
   const [photo, setPhoto] = useState<PhotoState>({ kind: 'keep' });
   const [busy, setBusy] = useState<'photo' | 'save' | null>(null);
@@ -93,12 +121,17 @@ function EditorForm({
       setError('Escribe qué has comido o añade una foto.');
       return;
     }
+    if (isExtra && !time) {
+      setError('Indica la hora.');
+      return;
+    }
     setBusy('save');
     try {
       await saveMeal(db, {
         date,
-        slotId: slot.id,
+        slotId,
         description,
+        extra: isExtra ? { name, time } : undefined,
         photo:
           photo.kind === 'keep'
             ? undefined
@@ -114,7 +147,7 @@ function EditorForm({
   };
 
   const onDelete = async () => {
-    await deleteMeal(db, date, slot.id);
+    await deleteMeal(db, date, slotId);
     onDone();
   };
 
@@ -122,7 +155,13 @@ function EditorForm({
     <>
       <div className="mb-3 flex items-center justify-between">
         <h2 id="meal-editor-title" className="text-base font-medium">
-          {slot.name} <span className="text-sm font-normal text-ink-muted">· {slot.time}</span>
+          {slot ? (
+            <>
+              {slot.name} <span className="text-sm font-normal text-ink-muted">· {slot.time}</span>
+            </>
+          ) : (
+            'Fuera de horario'
+          )}
         </h2>
         <button
           type="button"
@@ -133,6 +172,39 @@ function EditorForm({
           <X size={20} />
         </button>
       </div>
+
+      {isExtra && (
+        <div className="mb-3 flex gap-2">
+          <div className="min-w-0 flex-1">
+            <label htmlFor={nameId} className="mb-1 block text-xs text-ink-muted">
+              Qué ha sido (opcional)
+            </label>
+            <input
+              id={nameId}
+              value={name}
+              maxLength={40}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Picoteo, café, cena fuera…"
+              className="h-11 w-full rounded-lg border border-line bg-page px-3 text-base"
+            />
+          </div>
+          <div className="w-28">
+            <label htmlFor={timeId} className="mb-1 block text-xs text-ink-muted">
+              Hora
+            </label>
+            <input
+              id={timeId}
+              type="time"
+              value={time}
+              onChange={(e) => {
+                setTime(e.target.value);
+                setError('');
+              }}
+              className="h-11 w-full rounded-lg border border-line bg-page px-2 text-base tabular-nums"
+            />
+          </div>
+        </div>
+      )}
 
       <label htmlFor={textId} className="sr-only">
         Qué has comido
@@ -197,7 +269,7 @@ function EditorForm({
         <div className="relative mb-3">
           <img
             src={previewUrl}
-            alt={`Foto de ${slot.name}`}
+            alt={`Foto de ${label}`}
             className="max-h-64 w-full rounded-lg object-cover"
           />
           <button

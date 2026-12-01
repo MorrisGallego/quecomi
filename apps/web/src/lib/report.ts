@@ -1,6 +1,10 @@
 import {
+  type Activity,
+  activityNames,
   addDays,
   type DayLog,
+  dayActivities,
+  formatMinutes,
   type LocalDate,
   type LocalTime,
   type Scale1to5,
@@ -33,6 +37,8 @@ export interface ReportMeal {
   logged: boolean;
   description: string;
   photoId?: string;
+  /** Registro extraordinario (fuera de las comidas configuradas). */
+  extra?: boolean;
 }
 
 export interface ReportDay {
@@ -40,7 +46,7 @@ export interface ReportDay {
   meals: ReportMeal[];
   done: number;
   total: number;
-  gym?: boolean;
+  activities?: Activity[];
   exercise?: string;
   exerciseMinutes?: number;
   stress?: Scale1to5;
@@ -58,7 +64,8 @@ export interface Report {
     expected: number;
     photos: number;
     completeDays: number;
-    gymDays: number;
+    /** Días con actividad física. */
+    activeDays: number;
     avgStress?: number;
     avgWorkload?: number;
   };
@@ -96,23 +103,37 @@ export async function buildReport(
   const days: ReportDay[] = datesBetween(from, to).map((date) => {
     const dayEntries = byDate.get(date) ?? new Map();
     const log: DayLog = logByDate.get(date) ?? emptyDayLog(date);
-    const meals: ReportMeal[] = slotsForDay(slots, date, new Set(dayEntries.keys())).map((s) => {
-      const e = dayEntries.get(s.id);
-      return {
-        slotName: s.name,
-        time: s.time,
-        logged: !!e,
-        description: e?.description ?? '',
-        photoId: options.photos ? e?.photoId : undefined,
-      };
-    });
+    const slotMeals: ReportMeal[] = slotsForDay(slots, date, new Set(dayEntries.keys())).map(
+      (s) => {
+        const e = dayEntries.get(s.id);
+        return {
+          slotName: s.name,
+          time: s.time,
+          logged: !!e,
+          description: e?.description ?? '',
+          photoId: options.photos ? e?.photoId : undefined,
+        };
+      },
+    );
+    const extraMeals: ReportMeal[] = [...dayEntries.values()]
+      .filter((e) => e.extra)
+      .map((e) => ({
+        slotName: e.extra?.name ?? 'Extra',
+        time: e.extra?.time ?? '',
+        logged: true,
+        description: e.description,
+        photoId: options.photos ? e.photoId : undefined,
+        extra: true,
+      }));
+    // Los extraordinarios se intercalan por hora, pero no cuentan para el progreso.
+    const meals = [...slotMeals, ...extraMeals].sort((a, b) => a.time.localeCompare(b.time));
     return {
       date,
       meals,
-      done: meals.filter((m) => m.logged).length,
-      total: meals.length,
+      done: slotMeals.filter((m) => m.logged).length,
+      total: slotMeals.length,
       ...(options.exercise && {
-        gym: log.gym,
+        activities: dayActivities(log),
         exercise: log.exercise.trim() || undefined,
         exerciseMinutes: log.exerciseMinutes,
       }),
@@ -132,20 +153,22 @@ export async function buildReport(
       expected: days.reduce((n, d) => n + d.total, 0),
       photos: days.reduce((n, d) => n + d.meals.filter((m) => m.photoId).length, 0),
       completeDays: days.filter((d) => d.total > 0 && d.done === d.total).length,
-      gymDays: days.filter((d) => d.gym).length,
+      activeDays: days.filter((d) => d.activities?.length || d.exercise).length,
       avgStress: avg(days.flatMap((d) => (d.stress ? [d.stress] : []))),
       avgWorkload: avg(days.flatMap((d) => (d.workload ? [d.workload] : []))),
     },
   };
 }
 
-/** Línea de resumen del día: "Gimnasio · Pierna (45 min) · Estrés 2/5 (bajo) · Trabajo 4/5 (intenso)". */
+/** Resumen del día: "Gimnasio, Correr (45 min): pierna · Estrés 2/5 (bajo) · Trabajo 4/5 (intenso)". */
 export function dayDetails(d: ReportDay): string[] {
   const parts: string[] = [];
-  if (d.gym) parts.push('Gimnasio');
-  if (d.exercise || d.exerciseMinutes) {
-    const mins = d.exerciseMinutes ? `${d.exerciseMinutes} min` : '';
-    parts.push(d.exercise ? `${d.exercise}${mins ? ` (${mins})` : ''}` : `Ejercicio ${mins}`);
+  const acts = activityNames(d.activities ?? []);
+  if (acts.length || d.exercise || d.exerciseMinutes) {
+    let s = acts.join(', ') || 'Ejercicio';
+    if (d.exerciseMinutes) s += ` (${formatMinutes(d.exerciseMinutes)})`;
+    if (d.exercise) s += `: ${d.exercise}`;
+    parts.push(s);
   }
   const level = (s: string) => s.toLocaleLowerCase('es');
   if (d.stress) parts.push(`Estrés ${d.stress}/5 (${level(scaleText(STRESS_SCALE, d.stress))})`);

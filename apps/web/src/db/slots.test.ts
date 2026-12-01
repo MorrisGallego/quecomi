@@ -117,12 +117,12 @@ describe('summarizeRange', () => {
     await updateDayLog(db, '2026-12-01', { gym: true }); // fuera del rango
 
     const s = await summarizeRange(db, '2026-11-01', TODAY);
-    expect(s.days.get(YESTERDAY)).toEqual({ done: 5, total: 5, gym: true });
-    expect(s.days.get(TODAY)).toEqual({ done: 1, total: 5, gym: false });
+    expect(s.days.get(YESTERDAY)).toEqual({ done: 5, total: 5, active: true });
+    expect(s.days.get(TODAY)).toEqual({ done: 1, total: 5, active: false });
     expect(s).toMatchObject({
       completeDays: 1,
       loggedDays: 2,
-      gymDays: 1,
+      activeDays: 1,
       avgStress: 3,
       avgWorkload: 4,
     });

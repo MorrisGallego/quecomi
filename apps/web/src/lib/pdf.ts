@@ -123,7 +123,7 @@ export async function renderReportPdf(report: Report, loadImage: ImageLoader): P
     `Comidas registradas: ${t.meals} de ${t.expected}`,
     `Días completos: ${t.completeDays} de ${report.days.length}`,
     ...(report.options.exercise
-      ? [`Gimnasio: ${t.gymDays} ${t.gymDays === 1 ? 'día' : 'días'}`]
+      ? [`Actividad física: ${t.activeDays} ${t.activeDays === 1 ? 'día' : 'días'}`]
       : []),
     ...(report.options.wellbeing && t.avgStress
       ? [`Estrés medio: ${num1.format(t.avgStress)}/5`]
@@ -148,9 +148,10 @@ export async function renderReportPdf(report: Report, loadImage: ImageLoader): P
     const details = dayDetails(day);
     const detailLines = details.length ? wrap(details.join('  ·  '), CONTENT_W - 4, 9) : [];
 
+    const nothingLogged = !day.meals.some((m) => m.logged);
     // Prepara las filas (con sus fotos) antes de dibujar, para conocer su altura.
     const rows = await Promise.all(
-      (day.done === 0 ? [] : day.meals).map(async (meal) => {
+      (nothingLogged ? [] : day.meals).map(async (meal) => {
         const img = meal.photoId ? await loadImage(meal.photoId) : null;
         const textW = CONTENT_W - TIME_COL - (img ? PHOTO_W + 4 : 2);
         const desc = wrap(
@@ -192,7 +193,7 @@ export async function renderReportPdf(report: Report, loadImage: ImageLoader): P
     }
 
     // Un día sin nada registrado ocupa una sola línea.
-    if (day.done === 0) {
+    if (nothingLogged) {
       y += 1.5;
       text('Sin comidas registradas', M + TIME_COL, { size: 10, italic: true, color: MUTED });
       y += lineH(10) + 1.5;
@@ -204,7 +205,14 @@ export async function renderReportPdf(report: Report, loadImage: ImageLoader): P
 
       const top = y;
       text(meal.time, M + 2, { size: 9, color: MUTED });
-      text(pdfSafe(meal.slotName), M + TIME_COL, { size: 10, bold: true });
+      text(
+        pdfSafe(meal.extra ? `${meal.slotName} (fuera de horario)` : meal.slotName),
+        M + TIME_COL,
+        {
+          size: 10,
+          bold: true,
+        },
+      );
       y += lineH(10);
       doc.setFont('helvetica', meal.logged && meal.description ? 'normal' : 'italic');
       doc.setFontSize(10);

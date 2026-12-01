@@ -1,3 +1,5 @@
+import type { Activity } from './activities';
+
 /** Fecha local en formato YYYY-MM-DD. */
 export type LocalDate = string;
 /** Hora local en formato HH:mm. */
@@ -22,9 +24,12 @@ export interface MealSlot {
 export interface MealEntry {
   id: string;
   date: LocalDate;
+  /** Comida configurada, o `extra:<id>` para algo fuera de las comidas del día. */
   slotId: string;
   description: string;
   photoId?: string;
+  /** Solo en registros extraordinarios: nombre libre y hora. No cuentan para el progreso. */
+  extra?: { name: string; time: LocalTime };
   createdAt: number;
   updatedAt: number;
   deleted: boolean;
@@ -34,7 +39,11 @@ export type Scale1to5 = 1 | 2 | 3 | 4 | 5;
 
 export interface DayLog {
   date: LocalDate;
+  /** Fue al gimnasio. Se mantiene en sincronía con `activities` (incluye "gym"). */
   gym: boolean;
+  /** Tipos de actividad física del día. Ausente en registros antiguos (ver `dayActivities`). */
+  activities?: Activity[];
+  /** Detalles libres de la actividad ("Pierna", "5 km"…). */
   exercise: string;
   exerciseMinutes?: number;
   stress?: Scale1to5;
@@ -63,6 +72,10 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'timezone' | 'updatedAt'> = {
   endOfDayReminder: { enabled: true, time: '22:30' },
   reminderDelayMin: 30,
 };
+
+/** Prefijo de los registros extraordinarios (fuera de las comidas configuradas). */
+export const EXTRA_PREFIX = 'extra:';
+export const isExtraSlotId = (slotId: string) => slotId.startsWith(EXTRA_PREFIX);
 
 export const DEFAULT_SLOTS: ReadonlyArray<Pick<MealSlot, 'name' | 'time'>> = [
   { name: 'Desayuno', time: '08:00' },

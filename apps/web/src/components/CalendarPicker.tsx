@@ -80,7 +80,7 @@ export function CalendarPicker({
           const isSelected = date === selected;
           const n = Number(date.slice(8));
           const label = `${n}: ${day?.total ? `${day.done} de ${day.total} comidas` : 'sin registros'}${
-            day?.gym ? ', gimnasio' : ''
+            day?.active ? ', actividad física' : ''
           }`;
           return (
             <button
@@ -89,8 +89,10 @@ export function CalendarPicker({
               aria-label={label}
               aria-current={isSelected ? 'date' : undefined}
               onClick={() => onSelect(date)}
+              // Los días futuros no se pueden abrir: aún no hay nada que registrar.
+              disabled={date > today}
               style={i === 0 ? { gridColumnStart: grid.offset + 1 } : undefined}
-              className={`flex flex-col items-center rounded-lg py-1.5 active:bg-neutral-bg ${
+              className={`flex flex-col items-center rounded-lg py-1.5 enabled:active:bg-neutral-bg disabled:cursor-default ${
                 isSelected ? 'bg-accent-bg text-accent' : date > today ? 'text-ink-muted' : ''
               } ${isToday ? 'font-semibold' : ''}`}
             >

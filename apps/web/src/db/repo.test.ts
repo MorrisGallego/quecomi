@@ -121,3 +121,32 @@ describe('slotStatus', () => {
     expect(slotStatus(slot, undefined, '2026-12-01', at(23), D)).toBe('pending');
   });
 });
+
+describe('registros fuera de horario', () => {
+  it('se guardan aparte, ordenados por hora, y no cuentan para el progreso', async () => {
+    const { loadDay, newExtraSlotId } = await import('./repo');
+    const [slot] = await listCurrentSlots(db, D);
+    await saveMeal(db, { date: D, slotId: slot!.id, description: 'Desayuno' });
+    await saveMeal(db, {
+      date: D,
+      slotId: newExtraSlotId(),
+      description: 'Café',
+      extra: { name: ' ', time: '17:10' },
+    });
+    await saveMeal(db, {
+      date: D,
+      slotId: newExtraSlotId(),
+      description: 'Almendras',
+      extra: { name: 'Picoteo', time: '12:40' },
+    });
+    const day = await loadDay(db, D);
+    expect(day.extras.map((e) => [e.extra?.name, e.extra?.time])).toEqual([
+      ['Picoteo', '12:40'],
+      ['Extra', '17:10'],
+    ]);
+    expect(day.slots.filter((s) => day.entries.has(s.id))).toHaveLength(1);
+    await expect(
+      saveMeal(db, { date: D, slotId: newExtraSlotId(), description: 'x' }),
+    ).rejects.toThrow('hora');
+  });
+});

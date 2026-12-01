@@ -35,6 +35,31 @@ async function seed() {
 }
 
 describe('buildReport', () => {
+  it('intercala los registros fuera de horario sin contarlos en el progreso', async () => {
+    const { newExtraSlotId } = await import('../db/repo');
+    const [slot] = await listCurrentSlots(db, '2026-11-23');
+    await saveMeal(db, { date: '2026-11-23', slotId: slot!.id, description: 'Avena' });
+    await saveMeal(db, {
+      date: '2026-11-23',
+      slotId: newExtraSlotId(),
+      description: 'Almendras',
+      extra: { name: 'Picoteo', time: '12:40' },
+    });
+    const r = await buildReport(db, '2026-11-23', '2026-11-23', DEFAULT_REPORT_OPTIONS);
+    const [day] = r.days;
+    expect(day?.meals.map((m) => [m.time, m.slotName, !!m.extra])).toEqual([
+      ['08:00', 'Desayuno', false],
+      ['11:00', 'Media mañana', false],
+      ['12:40', 'Picoteo', true],
+      ['14:00', 'Comida', false],
+      ['17:30', 'Merienda', false],
+      ['21:00', 'Cena', false],
+    ]);
+    expect([day?.done, day?.total]).toEqual([1, 5]);
+    const blob = await renderReportPdf(r, async () => null);
+    expect(blob.size).toBeGreaterThan(1000);
+  });
+
   it('incluye todos los días del rango, también los vacíos', async () => {
     await seed();
     const r = await buildReport(db, '2026-11-23', '2026-11-25', DEFAULT_REPORT_OPTIONS);
@@ -48,7 +73,7 @@ describe('buildReport', () => {
       expected: 15,
       photos: 1,
       completeDays: 1,
-      gymDays: 1,
+      activeDays: 1,
       avgStress: 3,
       avgWorkload: 4,
     });
@@ -70,7 +95,7 @@ describe('buildReport', () => {
       notes: false,
     });
     const [mon, tue] = r.days;
-    expect(mon).not.toHaveProperty('gym');
+    expect(mon).not.toHaveProperty('activities');
     expect(mon).not.toHaveProperty('stress');
     expect(mon).not.toHaveProperty('notes');
     expect(tue?.meals[0]?.photoId).toBeUndefined();
@@ -92,13 +117,13 @@ describe('formato', () => {
         meals: [],
         done: 0,
         total: 0,
-        gym: true,
+        activities: ['gym', 'run'],
         exercise: 'Pierna',
         exerciseMinutes: 45,
         stress: 2,
         workload: 4,
       }),
-    ).toEqual(['Gimnasio', 'Pierna (45 min)', 'Estrés 2/5 (bajo)', 'Trabajo 4/5 (intenso)']);
+    ).toEqual(['Gimnasio, Correr (45 min): Pierna', 'Estrés 2/5 (bajo)', 'Trabajo 4/5 (intenso)']);
   });
 
   it('pdfSafe conserva acentos y quita emojis', () => {

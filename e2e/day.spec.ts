@@ -23,20 +23,19 @@ test('registrar una comida con foto y el día; se conserva al recargar', async (
   await expect(card).toContainText('Avena con fruta y café');
   await expect(card.locator('img')).toBeVisible();
 
-  await page.getByRole('switch', { name: 'Fui al gimnasio' }).click();
+  await page.getByRole('checkbox', { name: 'Gimnasio' }).check({ force: true });
+  await page.getByRole('radio', { name: '45 min' }).check({ force: true });
   await page.getByRole('radio', { name: 'Estrés: Bajo' }).check({ force: true });
-  await page.getByPlaceholder(/Pierna/).fill('Pierna 45 min');
-  await page.getByPlaceholder(/Pierna/).blur();
+  await page.getByLabel('Detalles (opcional)').fill('Pierna');
+  await page.getByLabel('Detalles (opcional)').blur();
 
   await page.reload();
   await expect(page.getByRole('img', { name: '1 de 5 comidas registradas' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Desayuno/ }).locator('img')).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Fui al gimnasio' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(page.getByRole('checkbox', { name: 'Gimnasio' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: '45 min' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Estrés: Bajo' })).toBeChecked();
-  await expect(page.getByPlaceholder(/Pierna/)).toHaveValue('Pierna 45 min');
+  await expect(page.getByLabel('Detalles (opcional)')).toHaveValue('Pierna');
 });
 
 test('configurar comidas se refleja en el día y en el calendario', async ({ page }) => {
@@ -82,4 +81,25 @@ test('generar el PDF para la nutricionista', async ({ page }) => {
   expect(file.suggestedFilename()).toMatch(
     /^diario-comidas_\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.pdf$/,
   );
+});
+
+test('registrar algo fuera de horario y no poder abrir días futuros', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: /Añadir algo fuera de horario/ }).click();
+  const d = page.getByRole('dialog');
+  await d.getByLabel('Qué ha sido (opcional)').fill('Café con amigos');
+  await d.getByLabel('Hora').fill('17:15');
+  await d.getByLabel('Qué has comido').fill('Café con leche y una galleta');
+  await d.getByRole('button', { name: 'Guardar' }).click();
+  await expect(d).toBeHidden();
+  await expect(page.getByRole('link', { name: /Café con amigos/ })).toContainText('Extra');
+  await expect(page.getByRole('img', { name: '0 de 5 comidas registradas' })).toBeVisible();
+
+  // Mañana no existe todavía: vuelve a hoy.
+  const tomorrow = new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', {
+    timeZone: 'Europe/Madrid',
+  });
+  await page.goto(`/dia/${tomorrow}`);
+  await expect(page.getByRole('heading', { name: 'Hoy' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Día siguiente' })).toHaveCount(0);
 });

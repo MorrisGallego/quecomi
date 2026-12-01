@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '../App';
 import { DbProvider } from '../db/DbContext';
 import { DietDB } from '../db/db';
-import { getDayLog, listCurrentSlots, saveMeal } from '../db/repo';
+import { getDayLog, listCurrentSlots, saveMeal, updateDayLog } from '../db/repo';
 
 let db: DietDB;
 const today = toLocalDate(new Date());
@@ -61,18 +61,38 @@ describe('DayScreen', () => {
     const user = userEvent.setup();
     renderAt(`/dia/${today}`);
 
-    await user.click(await screen.findByRole('switch', { name: 'Fui al gimnasio' }));
+    // Duración y detalles solo aparecen al elegir una actividad.
+    expect(screen.queryByLabelText('Detalles (opcional)')).toBeNull();
+    await user.click(await screen.findByRole('checkbox', { name: 'Gimnasio' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Correr' }));
+    await user.click(screen.getByRole('radio', { name: '45 min' }));
     await user.click(screen.getByRole('radio', { name: 'Estrés: Alto' }));
-    await user.type(screen.getByPlaceholderText(/Pierna/), 'Espalda');
+    await user.type(screen.getByLabelText('Detalles (opcional)'), 'Espalda');
     await user.tab();
 
+    expect(screen.getByText('Gimnasio, Correr · 45 min')).toBeInTheDocument();
     await waitFor(async () =>
       expect(await getDayLog(db, today)).toMatchObject({
         gym: true,
+        activities: ['gym', 'run'],
+        exerciseMinutes: 45,
         stress: 4,
         exercise: 'Espalda',
       }),
     );
+
+    // Quitar el gimnasio mantiene `gym` en sincronía.
+    await user.click(screen.getByRole('checkbox', { name: 'Gimnasio' }));
+    await waitFor(async () =>
+      expect(await getDayLog(db, today)).toMatchObject({ gym: false, activities: ['run'] }),
+    );
+  });
+
+  it('un día antiguo con solo "gimnasio" se muestra como Gimnasio', async () => {
+    await updateDayLog(db, today, { gym: true, exercise: 'Pierna' });
+    renderAt(`/dia/${today}`);
+    expect(await screen.findByRole('checkbox', { name: 'Gimnasio' })).toBeChecked();
+    expect(screen.getByLabelText('Detalles (opcional)')).toHaveValue('Pierna');
   });
 
   it('navega entre días', async () => {
@@ -111,5 +131,56 @@ describe('calendario y constancia', () => {
     expect(badge).toHaveAccessibleName(/racha 2\s*días seguidos/);
     expect(badge).toHaveTextContent('3/30');
     expect(badge).toHaveTextContent('racha 2');
+  });
+});
+
+describe('cabecera y días futuros', () => {
+  it('no deja abrir días futuros: redirige a hoy y sin flecha a mañana', async () => {
+    const router = renderAt(`/dia/${addDays(today, 3)}/comida/x`);
+    expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/dia/${today}`);
+    expect(screen.queryByRole('link', { name: 'Día siguiente' })).toBeNull();
+  });
+
+  it('en otro día hay un botón para volver a hoy y el título es corto', async () => {
+    const user = userEvent.setup();
+    const past = addDays(today, -10);
+    const router = renderAt(`/dia/${past}`);
+    // Título corto ("Sáb, 21 nov") para no solaparse con la racha.
+    expect(
+      await screen.findByRole('heading', { name: /^[A-ZÁÉÍÓÚ][a-záéíóú]{2}, \d{1,2} [a-z]{3,4}$/ }),
+    ).toBeInTheDocument();
+    const [headerToday] = screen.getAllByRole('link', { name: 'Hoy' });
+    await user.click(headerToday!);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${today}`));
+  });
+});
+
+describe('registros fuera de horario', () => {
+  it('añade un extra con nombre y hora sin cambiar el progreso', async () => {
+    const user = userEvent.setup();
+    renderAt(`/dia/${today}`);
+    await user.click(await screen.findByRole('link', { name: /Añadir algo fuera de horario/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Qué ha sido (opcional)'), 'Picoteo');
+    const time = within(dialog).getByLabelText('Hora');
+    await user.clear(time);
+    await user.type(time, '12:40');
+    await user.type(within(dialog).getByLabelText('Qué has comido'), 'Puñado de almendras');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const card = await screen.findByRole('link', { name: /Picoteo/ });
+    expect(card).toHaveTextContent('12:40');
+    expect(card).toHaveTextContent('Puñado de almendras');
+    expect(card).toHaveTextContent('Extra');
+    expect(screen.getByRole('img', { name: '0 de 5 comidas registradas' })).toBeInTheDocument();
+
+    // Se puede editar y borrar.
+    await user.click(card);
+    const d2 = await screen.findByRole('dialog');
+    expect(within(d2).getByLabelText('Qué ha sido (opcional)')).toHaveValue('Picoteo');
+    await user.click(within(d2).getByRole('button', { name: 'Borrar' }));
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Picoteo/ })).toBeNull());
   });
 });

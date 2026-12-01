@@ -213,7 +213,9 @@ export function ExportScreen() {
                 <span className="tabular-nums">
                   {d.done}/{d.total}
                 </span>
-                {d.gym && <Dumbbell size={12} aria-label="gimnasio" />}
+                {(d.activities?.length || d.exercise) && (
+                  <Dumbbell size={12} aria-label="actividad física" />
+                )}
               </li>
             ))}
           </ul>

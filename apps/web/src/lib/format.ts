@@ -22,16 +22,16 @@ export function longDate(date: LocalDate): string {
   return fmt.format(parseLocalDate(date));
 }
 
-/** "Hoy", "Ayer", "Mañana" o la fecha larga con mayúscula inicial. */
-export function dayTitle(
-  date: LocalDate,
-  today: LocalDate,
-  yesterday: LocalDate,
-  tomorrow: LocalDate,
-) {
+const shortFmt = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
+/** "Hoy", "Ayer" o la fecha corta con mayúscula ("Mié, 25 nov"), para que quepa en la cabecera. */
+export function dayTitle(date: LocalDate, today: LocalDate, yesterday: LocalDate) {
   if (date === today) return 'Hoy';
   if (date === yesterday) return 'Ayer';
-  if (date === tomorrow) return 'Mañana';
-  const s = longDate(date);
+  const s = shortFmt.format(parseLocalDate(date)).replace(/\./g, '');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

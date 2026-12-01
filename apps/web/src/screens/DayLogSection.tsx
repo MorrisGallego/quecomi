@@ -1,8 +1,7 @@
-import { type DayLog, STRESS_SCALE, WORKLOAD_SCALE } from '@diet/shared';
-import { Dumbbell } from 'lucide-react';
+import { type DayLog, dayActivities, STRESS_SCALE, WORKLOAD_SCALE } from '@diet/shared';
 import { useEffect, useRef, useState } from 'react';
+import { ActivityPicker, activitySummary } from '../components/ActivityPicker';
 import { ScalePicker } from '../components/ScalePicker';
-import { Switch } from '../components/Switch';
 import { useDb } from '../db/DbContext';
 import { updateDayLog } from '../db/repo';
 
@@ -37,75 +36,65 @@ export function DayLogSection({ initial }: { initial: DayLog }) {
     else timer.current = setTimeout(flush, 500);
   };
 
+  const activities = dayActivities(log);
+  const summary = activitySummary(activities, log.exerciseMinutes);
+
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-line bg-card p-3">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2">
-          <Dumbbell size={18} aria-hidden />
-          Fui al gimnasio
-        </span>
-        <Switch
-          label="Fui al gimnasio"
-          checked={log.gym}
-          onChange={(gym) => change({ gym }, true)}
-        />
-      </div>
-
-      <div className="flex gap-2">
-        <label className="flex-1">
-          <span className="sr-only">Ejercicio</span>
-          <input
-            value={log.exercise}
-            onChange={(e) => change({ exercise: e.target.value }, false)}
-            onBlur={flush}
-            placeholder="Pierna + 20 min de cinta"
-            className="h-10 w-full rounded-lg border border-line bg-page px-3 text-sm"
+    <>
+      <section aria-labelledby="activity-title" className="mt-6">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h2 id="activity-title" className="shrink-0 font-medium">
+            Actividad física
+          </h2>
+          <span
+            className={`truncate text-xs ${summary ? 'font-medium text-accent' : 'text-ink-muted'}`}
+          >
+            {summary ?? 'Ninguna'}
+          </span>
+        </div>
+        <div className="rounded-xl border border-line bg-card p-3">
+          <ActivityPicker
+            activities={activities}
+            minutes={log.exerciseMinutes}
+            details={log.exercise}
+            onActivities={(a) => change({ activities: a, gym: a.includes('gym') }, true)}
+            onMinutes={(exerciseMinutes) => change({ exerciseMinutes }, true)}
+            onDetails={(exercise) => change({ exercise }, false)}
+            onDetailsBlur={flush}
           />
-        </label>
-        <label className="w-20">
-          <span className="sr-only">Minutos de ejercicio</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={600}
-            value={log.exerciseMinutes ?? ''}
-            onChange={(e) => {
-              const n =
-                e.target.value === '' ? undefined : Math.max(0, Math.round(Number(e.target.value)));
-              change({ exerciseMinutes: Number.isFinite(n) ? n : undefined }, false);
-            }}
-            onBlur={flush}
-            placeholder="min"
-            className="h-10 w-full rounded-lg border border-line bg-page px-3 text-sm"
+        </div>
+      </section>
+
+      <section aria-labelledby="wellbeing-title" className="mt-6">
+        <h2 id="wellbeing-title" className="mb-2 font-medium">
+          Cómo ha ido el día
+        </h2>
+        <div className="flex flex-col gap-4 rounded-xl border border-line bg-card p-3">
+          <ScalePicker
+            label="Estrés"
+            scale={STRESS_SCALE}
+            value={log.stress}
+            onChange={(stress) => change({ stress }, true)}
           />
-        </label>
-      </div>
-
-      <ScalePicker
-        label="Estrés"
-        scale={STRESS_SCALE}
-        value={log.stress}
-        onChange={(stress) => change({ stress }, true)}
-      />
-      <ScalePicker
-        label="Trabajo"
-        scale={WORKLOAD_SCALE}
-        value={log.workload}
-        onChange={(workload) => change({ workload }, true)}
-      />
-
-      <label>
-        <span className="sr-only">Notas del día</span>
-        <textarea
-          value={log.notes}
-          onChange={(e) => change({ notes: e.target.value }, false)}
-          onBlur={flush}
-          rows={2}
-          placeholder="Notas (cómo te has sentido, hambre, sueño…)"
-          className="w-full resize-none rounded-lg border border-line bg-page px-3 py-2 text-sm"
-        />
-      </label>
-    </div>
+          <ScalePicker
+            label="Trabajo"
+            scale={WORKLOAD_SCALE}
+            value={log.workload}
+            onChange={(workload) => change({ workload }, true)}
+          />
+          <label>
+            <span className="sr-only">Notas del día</span>
+            <textarea
+              value={log.notes}
+              onChange={(e) => change({ notes: e.target.value }, false)}
+              onBlur={flush}
+              rows={2}
+              placeholder="Notas (cómo te has sentido, hambre, sueño…)"
+              className="w-full resize-none rounded-lg border border-line bg-page px-3 py-2 text-sm"
+            />
+          </label>
+        </div>
+      </section>
+    </>
   );
 }
