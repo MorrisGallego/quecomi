@@ -6,6 +6,7 @@ import { routes } from '../App';
 import { DbProvider } from '../db/DbContext';
 import { DietDB } from '../db/db';
 import { getDayLog, listCurrentSlots, saveMeal, updateDayLog } from '../db/repo';
+import { monthTitle, yearMonthOf } from '../lib/calendar';
 
 let db: DietDB;
 const today = toLocalDate(new Date());
@@ -112,7 +113,8 @@ describe('calendario y constancia', () => {
     await user.click(title);
     const cal = await screen.findByRole('region', { name: 'Calendario' });
 
-    const day1 = within(cal).getByRole('button', { name: /^1: / });
+    const month = within(cal).getByRole('group', { name: monthTitle(yearMonthOf(today)) });
+    const day1 = within(month).getByRole('button', { name: /^1 de / });
     await user.click(day1);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${today.slice(0, 8)}01`));
     expect(screen.queryByRole('region', { name: 'Calendario' })).toBeNull();

@@ -35,3 +35,24 @@ export function dayTitle(date: LocalDate, today: LocalDate, yesterday: LocalDate
   const s = shortFmt.format(parseLocalDate(date)).replace(/\./g, '');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+const rtf = new Intl.RelativeTimeFormat('es-ES', { numeric: 'auto' });
+
+/**
+ * Subtítulo de la cabecera. Con "Hoy" o "Ayer" en el título, la fecha completa;
+ * si el título ya es una fecha, cuánto hace ("hace 3 días") para no repetirla.
+ * Si es de otro año, se añade el año.
+ */
+export function daySubtitle(date: LocalDate, today: LocalDate): string {
+  const d = parseLocalDate(date);
+  const t = parseLocalDate(today);
+  const days = Math.round((t.getTime() - d.getTime()) / 86_400_000);
+  if (days <= 1) return longDate(date);
+  const ago =
+    days < 14
+      ? rtf.format(-days, 'day')
+      : days < 60
+        ? rtf.format(-Math.round(days / 7), 'week')
+        : rtf.format(-Math.round(days / 30), 'month');
+  return d.getFullYear() === t.getFullYear() ? ago : `${d.getFullYear()} · ${ago}`;
+}

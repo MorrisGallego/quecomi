@@ -18,7 +18,7 @@ import { ProgressRing } from '../components/ProgressRing';
 import { StreakBadge } from '../components/StreakBadge';
 import { useDb } from '../db/DbContext';
 import { loadDay, type SlotStatus, slotStatus, streakStats } from '../db/repo';
-import { dayTitle, isValidLocalDate, longDate } from '../lib/format';
+import { daySubtitle, dayTitle, isValidLocalDate } from '../lib/format';
 import { useObjectUrl } from '../lib/useObjectUrl';
 import { useNow } from '../lib/useToday';
 import { DayLogSection } from './DayLogSection';
@@ -91,7 +91,7 @@ export function DayScreen() {
             )}
           </div>
           <div className="flex min-w-0 items-center gap-2">
-            <p className="min-w-0 truncate text-xs text-ink-muted">{longDate(date)}</p>
+            <p className="min-w-0 truncate text-xs text-ink-muted">{daySubtitle(date, today)}</p>
             {!isToday && (
               <Link
                 to={`/dia/${today}`}

@@ -57,7 +57,12 @@ test('configurar comidas se refleja en el día y en el calendario', async ({ pag
   const cal = page.getByRole('region', { name: 'Calendario' });
   await expect(cal).toBeVisible();
   await expect(cal.locator('[aria-current="date"]')).toHaveCount(1);
-  await cal.getByRole('button', { name: /^1: / }).click();
+  // Varios meses seguidos: el último es el actual.
+  await cal
+    .getByRole('group')
+    .last()
+    .getByRole('button', { name: /^1 de / })
+    .click();
   await expect(page).toHaveURL(/\/dia\/\d{4}-\d{2}-01$/);
 });
 
@@ -102,4 +107,21 @@ test('registrar algo fuera de horario y no poder abrir días futuros', async ({ 
   await page.goto(`/dia/${tomorrow}`);
   await expect(page.getByRole('heading', { name: 'Hoy' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Día siguiente' })).toHaveCount(0);
+});
+
+test('el calendario carga meses anteriores al desplazarse hacia arriba', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Hoy' }).click();
+  const cal = page.getByRole('region', { name: 'Calendario' });
+  const months = cal.getByRole('group');
+  const before = await months.count();
+  // El mes actual está a la vista al abrir.
+  await expect(cal.locator('[aria-current="date"]')).toBeInViewport();
+  for (let i = 0; i < 4; i++) {
+    await cal.locator('div.overflow-y-auto').evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.waitForTimeout(150);
+  }
+  await expect.poll(() => months.count()).toBeGreaterThan(before);
 });
