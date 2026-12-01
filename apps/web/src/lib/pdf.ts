@@ -41,7 +41,7 @@ const longFmt = new Intl.DateTimeFormat('es-ES', {
 const shortFmt = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 const num1 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function periodLabel(from: string, to: string): string {
   const a = parseLocalDate(from);
@@ -61,14 +61,14 @@ const PHOTO_W = 42;
 const PHOTO_MAX_H = 32;
 const TIME_COL = 14;
 
-const INK: [number, number, number] = [31, 30, 29];
-const MUTED: [number, number, number] = [107, 106, 101];
-const LINE: [number, number, number] = [229, 227, 220];
-const BAND: [number, number, number] = [239, 237, 230];
-const OK: [number, number, number] = [59, 109, 17];
-const WARN: [number, number, number] = [133, 79, 11];
+export const INK: [number, number, number] = [31, 30, 29];
+export const MUTED: [number, number, number] = [107, 106, 101];
+export const LINE: [number, number, number] = [229, 227, 220];
+export const BAND: [number, number, number] = [239, 237, 230];
+export const OK: [number, number, number] = [59, 109, 17];
+export const WARN: [number, number, number] = [133, 79, 11];
 
-const lineH = (pt: number) => pt * 0.3528 * 1.3;
+export const lineH = (pt: number) => pt * 0.3528 * 1.3;
 
 /** Genera el PDF del informe. jsPDF se carga bajo demanda para no engordar la app. */
 export async function renderReportPdf(report: Report, loadImage: ImageLoader): Promise<Blob> {
@@ -122,6 +122,7 @@ export async function renderReportPdf(report: Report, loadImage: ImageLoader): P
   const summary = [
     `Comidas registradas: ${t.meals} de ${t.expected}`,
     `Días completos: ${t.completeDays} de ${report.days.length}`,
+    ...(t.ateOut ? [`Fuera de casa: ${t.ateOut} ${t.ateOut === 1 ? 'comida' : 'comidas'}`] : []),
     ...(report.options.exercise
       ? [`Actividad física: ${t.activeDays} ${t.activeDays === 1 ? 'día' : 'días'}`]
       : []),
@@ -205,14 +206,16 @@ export async function renderReportPdf(report: Report, loadImage: ImageLoader): P
 
       const top = y;
       text(meal.time, M + 2, { size: 9, color: MUTED });
-      text(
-        pdfSafe(meal.extra ? `${meal.slotName} (fuera de horario)` : meal.slotName),
-        M + TIME_COL,
-        {
-          size: 10,
-          bold: true,
-        },
-      );
+      const name = pdfSafe(meal.extra ? `${meal.slotName} (fuera de horario)` : meal.slotName);
+      text(name, M + TIME_COL, { size: 10, bold: true });
+      if (meal.ateOut) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        text('  ·  Fuera de casa', M + TIME_COL + doc.getTextWidth(name), {
+          size: 9,
+          color: MUTED,
+        });
+      }
       y += lineH(10);
       doc.setFont('helvetica', meal.logged && meal.description ? 'normal' : 'italic');
       doc.setFontSize(10);
@@ -240,20 +243,28 @@ export async function renderReportPdf(report: Report, loadImage: ImageLoader): P
     }
   }
 
-  // Pie de página
+  drawFooters(doc, report);
+  return doc.output('blob');
+}
+
+/** Pie con el periodo y "Página X de N" en todas las páginas. */
+export function drawFooters(doc: JsPDF, report: Pick<Report, 'from' | 'to'>) {
   const pages = doc.getNumberOfPages();
+  const w = doc.internal.pageSize.getWidth();
+  const h = doc.internal.pageSize.getHeight();
+  const landscape = w > h;
+  const margin = landscape ? 10 : M;
+  const footerY = landscape ? h - 6 : h - 9;
   const footer = `Diario de comidas · ${periodLabel(report.from, report.to)}`;
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
     doc.setTextColor(...MUTED);
-    doc.text(pdfSafe(footer), M, PAGE_H - 9);
+    doc.text(pdfSafe(footer), margin, footerY);
     const p = `Página ${i} de ${pages}`;
-    doc.text(p, PAGE_W - M - doc.getTextWidth(p), PAGE_H - 9);
+    doc.text(p, w - margin - doc.getTextWidth(p), footerY);
   }
-
-  return doc.output('blob');
 }
 
 /** Convierte una foto guardada (WebP) en JPEG reducido para el PDF. */

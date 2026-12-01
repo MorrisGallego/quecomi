@@ -30,6 +30,8 @@ export interface MealEntry {
   photoId?: string;
   /** Solo en registros extraordinarios: nombre libre y hora. No cuentan para el progreso. */
   extra?: { name: string; time: LocalTime };
+  /** Comida hecha fuera de casa. */
+  ateOut?: boolean;
   createdAt: number;
   updatedAt: number;
   deleted: boolean;

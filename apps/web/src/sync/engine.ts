@@ -197,6 +197,7 @@ export async function mergeDuplicateSlots(db: DietDB): Promise<number> {
             await db.entries.update(target.id, {
               description: e.description,
               photoId: e.photoId,
+              ateOut: e.ateOut,
               deleted: false,
               createdAt: Math.min(e.createdAt, target.createdAt),
               updatedAt: now,
@@ -206,6 +207,7 @@ export async function mergeDuplicateSlots(db: DietDB): Promise<number> {
             deleted: true,
             description: '',
             photoId: undefined,
+            ateOut: undefined,
             updatedAt: now,
           });
         }

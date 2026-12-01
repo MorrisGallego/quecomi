@@ -6,6 +6,7 @@ import {
   Circle,
   CircleCheck,
   Clock,
+  MapPin,
   NotebookPen,
   Plus,
   Sparkles,
@@ -178,7 +179,10 @@ function ExtraCard({ entry }: { entry: MealEntry }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate font-medium">{entry.extra?.name}</span>
-          <span className="shrink-0 text-xs text-ink-muted">{entry.extra?.time}</span>
+          <span className="flex shrink-0 items-center gap-1 text-xs text-ink-muted">
+            {entry?.ateOut && <MapPin size={12} aria-label="Fuera de casa" />}
+            {entry.extra?.time}
+          </span>
         </div>
         <p className="truncate text-xs text-ink-muted">
           {entry.description || 'Foto sin descripción'}
@@ -239,7 +243,10 @@ function MealCard({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-medium">{slot.name}</span>
-          <span className="text-xs text-ink-muted">{slot.time}</span>
+          <span className="flex items-center gap-1 text-xs text-ink-muted">
+            {entry?.ateOut && <MapPin size={12} aria-label="Fuera de casa" />}
+            {slot.time}
+          </span>
         </div>
         <p
           className={`truncate text-xs ${

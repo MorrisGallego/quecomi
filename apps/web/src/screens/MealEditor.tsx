@@ -1,9 +1,10 @@
 import { isExtraSlotId, type MealEntry, type MealSlot, slotOpensAt } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Camera, Images, LoaderCircle, Trash2, X } from 'lucide-react';
+import { Camera, Images, LoaderCircle, MapPin, Trash2, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { Sheet, useCloseTo } from '../components/Sheet';
+import { Switch } from '../components/Switch';
 import { useDb } from '../db/DbContext';
 import { deleteMeal, newExtraSlotId, saveMeal, slotStatus } from '../db/repo';
 import { compressPhoto } from '../lib/photo';
@@ -110,6 +111,7 @@ function EditorForm({
   );
   const label = slot?.name ?? (name.trim() || 'Fuera de horario');
   const [description, setDescription] = useState(entry?.description ?? '');
+  const [ateOut, setAteOut] = useState(entry?.ateOut ?? false);
   const [photo, setPhoto] = useState<PhotoState>({ kind: 'keep' });
   const [busy, setBusy] = useState<'photo' | 'save' | null>(null);
   const [error, setError] = useState('');
@@ -151,6 +153,7 @@ function EditorForm({
         date,
         slotId,
         description,
+        ateOut,
         extra: isExtra ? { name, time } : undefined,
         photo:
           photo.kind === 'keep'
@@ -245,6 +248,13 @@ function EditorForm({
           {error}
         </p>
       )}
+
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-line py-1.5 pr-1.5 pl-3">
+        <span className="flex items-center gap-2 text-sm">
+          <MapPin size={16} aria-hidden className="text-ink-muted" /> Comí fuera de casa
+        </span>
+        <Switch label="Comí fuera de casa" checked={ateOut} onChange={setAteOut} />
+      </div>
 
       <div className="my-3 flex gap-2">
         <button

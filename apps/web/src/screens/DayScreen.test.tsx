@@ -69,6 +69,30 @@ describe('DayScreen', () => {
     expect(screen.getByRole('img', { name: '1 de 5 comidas registradas' })).toBeInTheDocument();
   });
 
+  it('marca una comida como hecha fuera de casa', async () => {
+    const user = userEvent.setup();
+    renderAt(`/dia/${today}`);
+
+    await user.click(await screen.findByRole('link', { name: /Comida/ }));
+    let dialog = await screen.findByRole('dialog');
+    const toggle = within(dialog).getByRole('switch', { name: 'Comí fuera de casa' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await user.type(within(dialog).getByLabelText('Qué has comido'), 'Menú del día');
+    await user.click(toggle);
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+    const card = await screen.findByRole('link', { name: /Menú del día/ });
+    expect(within(card).getByLabelText('Fuera de casa')).toBeInTheDocument();
+
+    await user.click(card);
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('switch', { name: 'Comí fuera de casa' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
   it('guarda el registro del día', async () => {
     const user = userEvent.setup();
     renderAt(`/dia/${today}`);

@@ -1,6 +1,6 @@
 import { addDays, isExtraSlotId } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Dumbbell, FileDown, NotebookPen, Search, Sparkles } from 'lucide-react';
+import { Dumbbell, FileDown, MapPin, NotebookPen, Search, Sparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { MealThumb } from '../components/MealThumb';
@@ -156,7 +156,7 @@ function HistoryRow({ date, item }: { date: string; item: HistoryItem }) {
   return (
     <Link
       to={`/dia/${date}/comida/${encodeURIComponent(entry.slotId)}`}
-      aria-label={`${name}, ${time}, ${longLabel(date)}: ${entry.description || 'foto sin descripción'}`}
+      aria-label={`${name}, ${time}, ${longLabel(date)}${entry.ateOut ? ', fuera de casa' : ''}: ${entry.description || 'foto sin descripción'}`}
       className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
     >
       <MealThumb
@@ -168,8 +168,9 @@ function HistoryRow({ date, item }: { date: string; item: HistoryItem }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate font-medium">{name}</span>
-          <span className="shrink-0 text-xs text-ink-muted">
-            {extra && <span className="mr-1.5">Extra ·</span>}
+          <span className="flex shrink-0 items-center gap-1 text-xs text-ink-muted">
+            {entry?.ateOut && <MapPin size={12} aria-label="Fuera de casa" />}
+            {extra && <span className="mr-0.5">Extra ·</span>}
             {time}
           </span>
         </div>

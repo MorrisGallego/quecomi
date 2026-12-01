@@ -31,6 +31,8 @@ export const DEFAULT_REPORT_OPTIONS: ReportOptions = {
 };
 
 export interface ReportMeal {
+  /** Comida configurada, o `extra:<id>` en los registros extraordinarios. */
+  slotId: string;
   slotName: string;
   time: LocalTime;
   /** Sin registrar si no hay descripción ni foto. */
@@ -39,6 +41,8 @@ export interface ReportMeal {
   photoId?: string;
   /** Registro extraordinario (fuera de las comidas configuradas). */
   extra?: boolean;
+  /** Comida hecha fuera de casa. */
+  ateOut?: boolean;
 }
 
 export interface ReportDay {
@@ -63,6 +67,8 @@ export interface Report {
     meals: number;
     expected: number;
     photos: number;
+    /** Tomas hechas fuera de casa. */
+    ateOut: number;
     completeDays: number;
     /** Días con actividad física. */
     activeDays: number;
@@ -107,22 +113,26 @@ export async function buildReport(
       (s) => {
         const e = dayEntries.get(s.id);
         return {
+          slotId: s.id,
           slotName: s.name,
           time: s.time,
           logged: !!e,
           description: e?.description ?? '',
           photoId: options.photos ? e?.photoId : undefined,
+          ateOut: e?.ateOut || undefined,
         };
       },
     );
     const extraMeals: ReportMeal[] = [...dayEntries.values()]
       .filter((e) => e.extra)
       .map((e) => ({
+        slotId: e.slotId,
         slotName: e.extra?.name ?? 'Extra',
         time: e.extra?.time ?? '',
         logged: true,
         description: e.description,
         photoId: options.photos ? e.photoId : undefined,
+        ateOut: e.ateOut || undefined,
         extra: true,
       }));
     // Los extraordinarios se intercalan por hora, pero no cuentan para el progreso.
@@ -152,6 +162,7 @@ export async function buildReport(
       meals: days.reduce((n, d) => n + d.done, 0),
       expected: days.reduce((n, d) => n + d.total, 0),
       photos: days.reduce((n, d) => n + d.meals.filter((m) => m.photoId).length, 0),
+      ateOut: days.reduce((n, d) => n + d.meals.filter((m) => m.ateOut).length, 0),
       completeDays: days.filter((d) => d.total > 0 && d.done === d.total).length,
       activeDays: days.filter((d) => d.activities?.length || d.exercise).length,
       avgStress: avg(days.flatMap((d) => (d.stress ? [d.stress] : []))),
@@ -178,6 +189,12 @@ export function dayDetails(d: ReportDay): string[] {
   return parts;
 }
 
-export function reportFileName(r: Pick<Report, 'from' | 'to'>): string {
-  return `diario-comidas_${r.from}_${r.to}.pdf`;
+/** Detallado: un bloque por día con fotos. Tabla: una fila por día, varias semanas por página. */
+export type ReportLayout = 'detailed' | 'table';
+
+export function reportFileName(
+  r: Pick<Report, 'from' | 'to'>,
+  layout: ReportLayout = 'detailed',
+): string {
+  return `diario-comidas_${r.from}_${r.to}${layout === 'table' ? '_tabla' : ''}.pdf`;
 }

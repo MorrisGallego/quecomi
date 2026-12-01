@@ -1,6 +1,7 @@
 import { DietDB } from '../db/db';
 import { listCurrentSlots, saveMeal, updateDayLog } from '../db/repo';
 import { pdfSafe, periodLabel, renderReportPdf } from './pdf';
+import { renderTablePdf } from './pdfTable';
 import { buildReport, DEFAULT_REPORT_OPTIONS, dayDetails, reportFileName } from './report';
 
 let db: DietDB;
@@ -44,6 +45,7 @@ describe('buildReport', () => {
       slotId: newExtraSlotId(),
       description: 'Almendras',
       extra: { name: 'Picoteo', time: '12:40' },
+      ateOut: true,
     });
     const r = await buildReport(db, '2026-11-23', '2026-11-23', DEFAULT_REPORT_OPTIONS);
     const [day] = r.days;
@@ -56,6 +58,8 @@ describe('buildReport', () => {
       ['21:00', 'Cena', false],
     ]);
     expect([day?.done, day?.total]).toEqual([1, 5]);
+    expect(day?.meals.filter((m) => m.ateOut).map((m) => m.slotName)).toEqual(['Picoteo']);
+    expect(r.totals.ateOut).toBe(1);
     const blob = await renderReportPdf(r, async () => null);
     expect(blob.size).toBeGreaterThan(1000);
   });
@@ -135,6 +139,9 @@ describe('formato', () => {
     expect(reportFileName({ from: '2026-11-23', to: '2026-11-29' })).toBe(
       'diario-comidas_2026-11-23_2026-11-29.pdf',
     );
+    expect(reportFileName({ from: '2026-11-23', to: '2026-11-29' }, 'table')).toBe(
+      'diario-comidas_2026-11-23_2026-11-29_tabla.pdf',
+    );
   });
 });
 
@@ -150,5 +157,22 @@ describe('renderReportPdf', () => {
     const body = new TextDecoder('latin1').decode(bytes);
     expect(Number(/\/Count (\d+)/.exec(body)?.[1])).toBeGreaterThan(1);
     expect(loader).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('renderTablePdf', () => {
+  it('cabe en pocas páginas apaisadas: varias semanas por hoja', async () => {
+    await seed();
+    const r = await buildReport(db, '2026-10-01', '2026-11-25', DEFAULT_REPORT_OPTIONS);
+    expect(r.days).toHaveLength(56);
+    const blob = await renderTablePdf(r);
+    const body = new TextDecoder('latin1').decode(new Uint8Array(await blob.arrayBuffer()));
+    expect(body.startsWith('%PDF-')).toBe(true);
+    // 8 semanas en 3 hojas como mucho, y en horizontal (ancho > alto).
+    const pages = Number(/\/Count (\d+)/.exec(body)?.[1]);
+    expect(pages).toBeGreaterThan(1);
+    expect(pages).toBeLessThanOrEqual(3);
+    const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(body);
+    expect(Number(box?.[1])).toBeGreaterThan(Number(box?.[2]));
   });
 });

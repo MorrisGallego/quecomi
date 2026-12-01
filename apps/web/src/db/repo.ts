@@ -212,6 +212,8 @@ export interface SaveMealInput {
   photo?: Pick<Photo, 'blob' | 'thumb'> | null;
   /** Para registros extraordinarios (`slotId` con prefijo `extra:`). */
   extra?: { name: string; time: LocalTime };
+  /** Comida hecha fuera de casa. */
+  ateOut?: boolean;
 }
 
 /** Identificador para un registro extraordinario nuevo. */
@@ -249,6 +251,7 @@ export async function saveMeal(db: DietDB, input: SaveMealInput): Promise<MealEn
       ...(input.extra && {
         extra: { name: input.extra.name.trim() || 'Extra', time: input.extra.time },
       }),
+      ...(input.ateOut && { ateOut: true }),
       createdAt: existing && !existing.deleted ? existing.createdAt : now,
       updatedAt: now,
       deleted: false,
@@ -269,6 +272,7 @@ export async function deleteMeal(db: DietDB, date: LocalDate, slotId: string): P
       ...existing,
       description: '',
       photoId: undefined,
+      ateOut: undefined,
       deleted: true,
       updatedAt: now,
     });

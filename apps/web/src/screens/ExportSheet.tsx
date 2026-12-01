@@ -11,6 +11,7 @@ import { periodLabel, photoToPdfImage, renderReportPdf } from '../lib/pdf';
 import {
   buildReport,
   DEFAULT_REPORT_OPTIONS,
+  type ReportLayout,
   type ReportOptions,
   reportFileName,
 } from '../lib/report';
@@ -27,6 +28,11 @@ const PRESETS: { id: Preset; label: string }[] = [
 
 const PRESET_DAYS: Record<Exclude<Preset, 'custom'>, number> = { week: 7, twoWeeks: 14, month: 30 };
 const MAX_DAYS = 92;
+
+const LAYOUTS: { id: ReportLayout; label: string; hint: string }[] = [
+  { id: 'detailed', label: 'Detallado', hint: 'Un bloque por día, con fotos' },
+  { id: 'table', label: 'Tabla', hint: 'Una fila por día, varias semanas por hoja' },
+];
 
 const OPTION_LABELS: { key: keyof ReportOptions; label: string }[] = [
   { key: 'photos', label: 'Fotos' },
@@ -68,6 +74,7 @@ function ExportForm() {
 
   const [preset, setPreset] = useState<Preset>('week');
   const [custom, setCustom] = useState({ from: addDays(today, -6), to: today });
+  const [layout, setLayout] = useState<ReportLayout>('detailed');
   const [options, setOptions] = useState(DEFAULT_REPORT_OPTIONS);
   const [pdf, setPdf] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,18 +105,21 @@ function ExportForm() {
   useEffect(() => {
     setPdf(null);
     setError('');
-  }, [from, to, options]);
+  }, [from, to, options, layout]);
 
   const generate = async () => {
     if (!report) return;
     setBusy(true);
     setError('');
     try {
-      const blob = await renderReportPdf(report, async (id) => {
-        const photo = await db.photos.get(id);
-        return photo && !photo.deleted ? photoToPdfImage(photo.blob) : null;
-      });
-      setPdf(new File([blob], reportFileName(report), { type: 'application/pdf' }));
+      const blob =
+        layout === 'table'
+          ? await (await import('../lib/pdfTable')).renderTablePdf(report)
+          : await renderReportPdf(report, async (id) => {
+              const photo = await db.photos.get(id);
+              return photo && !photo.deleted ? photoToPdfImage(photo.blob) : null;
+            });
+      setPdf(new File([blob], reportFileName(report, layout), { type: 'application/pdf' }));
     } catch (err) {
       console.error(err);
       setError('No se pudo generar el PDF. Prueba sin fotos o con menos días.');
@@ -132,6 +142,32 @@ function ExportForm() {
   return (
     <>
       <section aria-labelledby="period-title" className="rounded-xl border border-line bg-card p-3">
+        <h3 id="layout-title" className="mb-2 text-sm text-ink-muted">
+          Formato
+        </h3>
+        <fieldset aria-labelledby="layout-title" className="mb-3 grid grid-cols-2 gap-1.5">
+          {LAYOUTS.map((l) => (
+            <label
+              key={l.id}
+              className={`relative flex cursor-pointer flex-col rounded-lg border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+                layout === l.id ? 'border-accent bg-accent-bg text-accent' : 'border-line'
+              }`}
+            >
+              <input
+                type="radio"
+                name="layout"
+                value={l.id}
+                checked={layout === l.id}
+                onChange={() => setLayout(l.id)}
+                className="sr-only"
+              />
+              <span className="text-sm font-medium">{l.label}</span>
+              {/* Seleccionado, hereda el color de acento (el gris no contrasta sobre ese fondo). */}
+              <span className={`text-xs ${layout === l.id ? '' : 'text-ink-muted'}`}>{l.hint}</span>
+            </label>
+          ))}
+        </fieldset>
+
         <h3 id="period-title" className="mb-2 text-sm text-ink-muted">
           Periodo
         </h3>
@@ -201,16 +237,22 @@ function ExportForm() {
         </p>
 
         <div className="mt-2 divide-y divide-line border-t border-line">
-          {OPTION_LABELS.map(({ key, label }) => (
-            <div key={key} className="flex items-center justify-between py-2.5">
-              <span className="text-sm">Incluir {label.toLowerCase()}</span>
-              <Switch
-                label={`Incluir ${label.toLowerCase()}`}
-                checked={options[key]}
-                onChange={(v) => setOptions((o) => ({ ...o, [key]: v }))}
-              />
-            </div>
-          ))}
+          {/* La tabla no lleva fotos: esa opción solo aplica al formato detallado. */}
+          {OPTION_LABELS.filter(({ key }) => layout !== 'table' || key !== 'photos').map(
+            ({ key, label }) => {
+              const text = `Incluir ${label.toLowerCase()}`;
+              return (
+                <div key={key} className="flex items-center justify-between py-2.5">
+                  <span className="text-sm">{text}</span>
+                  <Switch
+                    label={text}
+                    checked={options[key]}
+                    onChange={(v) => setOptions((o) => ({ ...o, [key]: v }))}
+                  />
+                </div>
+              );
+            },
+          )}
         </div>
       </section>
 

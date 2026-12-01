@@ -47,6 +47,14 @@ describe('saveMeal / deleteMeal', () => {
     expect(await db.entries.count()).toBe(1);
   });
 
+  it('marca la comida como hecha fuera de casa y lo quita al guardar sin marca', async () => {
+    const [slot] = await listCurrentSlots(db, D);
+    const a = await saveMeal(db, { date: D, slotId: slot!.id, description: 'Menú', ateOut: true });
+    expect(a.ateOut).toBe(true);
+    const b = await saveMeal(db, { date: D, slotId: slot!.id, description: 'Menú' });
+    expect(b).not.toHaveProperty('ateOut');
+  });
+
   it('rechaza un registro vacío sin foto', async () => {
     const [slot] = await listCurrentSlots(db, D);
     await expect(saveMeal(db, { date: D, slotId: slot!.id, description: '  ' })).rejects.toThrow();
