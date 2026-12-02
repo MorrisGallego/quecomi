@@ -1,5 +1,5 @@
 import { type DayLog, dayActivities, STRESS_SCALE, WORKLOAD_SCALE } from '@diet/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ActivityPicker, activitySummary } from '../components/ActivityPicker';
 import { ScalePicker } from '../components/ScalePicker';
 import { useDb } from '../db/DbContext';
@@ -13,6 +13,7 @@ type Patch = Partial<Omit<DayLog, 'date' | 'updatedAt'>>;
  */
 export function DayLogSection({ initial }: { initial: DayLog }) {
   const db = useDb();
+  const id = useId();
   const [log, setLog] = useState(initial);
   const pending = useRef<Patch>({});
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -41,9 +42,9 @@ export function DayLogSection({ initial }: { initial: DayLog }) {
 
   return (
     <>
-      <section aria-labelledby="activity-title" className="mt-6">
+      <section aria-labelledby={`${id}-activity`} className="mt-6">
         <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 id="activity-title" className="shrink-0 font-medium">
+          <h2 id={`${id}-activity`} className="shrink-0 font-medium">
             Actividad física
           </h2>
           <span
@@ -65,8 +66,8 @@ export function DayLogSection({ initial }: { initial: DayLog }) {
         </div>
       </section>
 
-      <section aria-labelledby="wellbeing-title" className="mt-6">
-        <h2 id="wellbeing-title" className="mb-2 font-medium">
+      <section aria-labelledby={`${id}-wellbeing`} className="mt-6">
+        <h2 id={`${id}-wellbeing`} className="mb-2 font-medium">
           Cómo ha ido el día
         </h2>
         <div className="flex flex-col gap-4 rounded-xl border border-line bg-card p-3">

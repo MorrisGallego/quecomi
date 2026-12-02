@@ -138,37 +138,35 @@ describe('DayScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
   });
 
-  it('deslizar en horizontal cambia de día, sin pasar de hoy', async () => {
+  it('los días forman una tira: al asentarse el scroll en un vecino, ese pasa a ser el día', async () => {
     const router = renderAt(`/dia/${today}`);
-    const title = await screen.findByRole('heading', { name: 'Hoy' });
-    const swipe = (target: Element, dx: number, dy = 0) => {
-      const x = 200;
-      const y = 300;
-      fireEvent.touchStart(target, { touches: [{ clientX: x, clientY: y }] });
-      fireEvent.touchMove(target, { touches: [{ clientX: x + dx / 2, clientY: y + dy / 2 }] });
-      fireEvent.touchMove(target, { touches: [{ clientX: x + dx, clientY: y + dy }] });
-      fireEvent.touchEnd(target, { changedTouches: [{ clientX: x + dx, clientY: y + dy }] });
+    await screen.findByRole('heading', { name: 'Hoy' });
+    const pager = document.querySelector<HTMLElement>('[data-day-pager]')!;
+    // jsdom no maqueta: cada día mide 400 px.
+    Object.defineProperty(pager, 'clientWidth', { configurable: true, value: 400 });
+    const scrollTo = (left: number) => {
+      pager.scrollLeft = left;
+      fireEvent.scroll(pager);
     };
 
-    // Hoy no hay día siguiente.
-    swipe(title, -120);
+    // En hoy solo hay día anterior (posición 0) y hoy (posición 1).
+    expect(pager.children).toHaveLength(2);
+    // A medio camino no cambia nada.
+    scrollTo(180);
+    await new Promise((r) => setTimeout(r, 200));
     expect(router.state.location.pathname).toBe(`/dia/${today}`);
 
-    swipe(title, 120);
+    scrollTo(0);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`));
     expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`);
+    // La tira se recoloca con ayer en el centro y un vecino a cada lado.
+    expect(pager.children).toHaveLength(3);
+    expect(pager.scrollLeft).toBe(400);
 
-    // Un gesto sobre todo vertical (scroll) o corto no cambia de día.
-    swipe(screen.getByRole('heading', { name: 'Ayer' }), 80, 150);
-    swipe(screen.getByRole('heading', { name: 'Ayer' }), 30);
-    expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`);
-
-    // Dentro de un campo de texto, tampoco.
-    swipe(screen.getByLabelText('Notas del día'), 120);
-    expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`);
-
-    swipe(screen.getByRole('heading', { name: 'Ayer' }), -120);
-    expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument();
+    scrollTo(800);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${today}`));
+    // Solo el día actual es accesible; los vecinos están inertes.
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
   it('al cambiar de día muestra el registro de ese día', async () => {
@@ -184,7 +182,9 @@ describe('DayScreen', () => {
       expect(screen.getByRole('checkbox', { name: 'Gimnasio' })).not.toBeChecked(),
     );
     expect(screen.getByRole('radio', { name: 'Estrés: Alto' })).not.toBeChecked();
-    expect(screen.getByText('Ninguna')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'Actividad física' })).getByText('Ninguna'),
+    ).toBeInTheDocument();
 
     // Y al volver, el de hoy sigue ahí (no se ha copiado a ayer).
     await user.click(screen.getByRole('link', { name: 'Día siguiente' }));
