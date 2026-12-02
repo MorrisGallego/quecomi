@@ -21,6 +21,7 @@ import { StreakBadge } from '../components/StreakBadge';
 import { useDb } from '../db/DbContext';
 import { loadDay, type SlotStatus, slotStatus, streakStats } from '../db/repo';
 import { daySubtitle, dayTitle, isValidLocalDate } from '../lib/format';
+import { useSwipeNav } from '../lib/useSwipeNav';
 import { useNow } from '../lib/useToday';
 import { DayLogSection } from './DayLogSection';
 
@@ -30,6 +31,7 @@ export function DayScreen() {
   const { now, today } = useNow();
   const navigate = useNavigate();
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
 
   const valid = isValidLocalDate(date);
   const data = useLiveQuery(async () => {
@@ -38,6 +40,16 @@ export function DayScreen() {
   }, [db, date, valid]);
   // La constancia siempre se mide hasta hoy, se esté viendo el día que sea.
   const stats = useLiveQuery(() => streakStats(db, today), [db, today]);
+
+  // Deslizar a la derecha: día anterior; a la izquierda: siguiente (nunca más allá de hoy).
+  const goTo = (days: number) => {
+    if (valid) navigate(`/dia/${addDays(date, days)}`, { replace: true });
+  };
+  useSwipeNav(content, {
+    onPrev: () => goTo(-1),
+    onNext: () => goTo(1),
+    canNext: valid && date < today,
+  });
 
   // Días no válidos o futuros: no se puede registrar nada todavía.
   if (!valid || date > today) return <Navigate to={`/dia/${today}`} replace />;
@@ -50,110 +62,120 @@ export function DayScreen() {
 
   return (
     <>
-      <header className="mb-4 flex items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center">
-            <Link
-              to={`/dia/${addDays(date, -1)}`}
-              replace
-              aria-label="Día anterior"
-              className="-ml-2 shrink-0 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
-            >
-              <ChevronLeft size={20} />
-            </Link>
-            <h1 className="min-w-0">
-              <button
-                type="button"
-                onClick={toggleCalendar}
-                aria-expanded={calendarOpen}
-                aria-describedby="calendar-hint"
-                className="flex max-w-full items-center gap-1 rounded-lg px-1 text-xl font-medium active:bg-neutral-bg"
+      <div ref={setContent}>
+        <header className="mb-4 flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center">
+              <Link
+                to={`/dia/${addDays(date, -1)}`}
+                replace
+                aria-label="Día anterior"
+                className="-ml-2 shrink-0 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
               >
-                <span className="min-w-0 truncate">{title}</span>
-              </button>
-            </h1>
-            <span id="calendar-hint" className="sr-only">
-              {calendarOpen ? 'Cerrar el calendario' : 'Abrir el calendario'}
-            </span>
-            {isToday ? (
-              // No hay días futuros: la flecha queda inactiva en hoy.
-              <span aria-hidden className="shrink-0 p-2 text-line">
-                <ChevronRight size={20} />
+                <ChevronLeft size={20} />
+              </Link>
+              <h1 className="min-w-0">
+                <button
+                  type="button"
+                  onClick={toggleCalendar}
+                  aria-expanded={calendarOpen}
+                  aria-describedby="calendar-hint"
+                  className="flex max-w-full items-center gap-1 rounded-lg px-1 text-xl font-medium active:bg-neutral-bg"
+                >
+                  <span className="min-w-0 truncate">{title}</span>
+                </button>
+              </h1>
+              <span id="calendar-hint" className="sr-only">
+                {calendarOpen ? 'Cerrar el calendario' : 'Abrir el calendario'}
               </span>
-            ) : (
-              <Link
-                to={`/dia/${addDays(date, 1)}`}
-                replace
-                aria-label="Día siguiente"
-                className="shrink-0 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
-              >
-                <ChevronRight size={20} />
-              </Link>
-            )}
-          </div>
-          <div className="flex min-w-0 items-center gap-2">
-            <p className="min-w-0 truncate text-xs text-ink-muted">{daySubtitle(date, today)}</p>
-            {!isToday && (
-              <Link
-                to={`/dia/${today}`}
-                replace
-                className="flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-2 py-0.5 text-xs font-medium text-accent"
-              >
-                <Undo2 size={12} aria-hidden /> Hoy
-              </Link>
-            )}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {stats && <StreakBadge stats={stats} expanded={calendarOpen} onClick={toggleCalendar} />}
-          <ProgressRing done={done} total={total} />
-        </div>
-      </header>
-
-      {calendarOpen && (
-        <CalendarPicker
-          key={date}
-          selected={date}
-          today={today}
-          onSelect={(d) => {
-            setCalendarOpen(false);
-            if (d !== date) navigate(`/dia/${d}`, { replace: true });
-          }}
-        />
-      )}
-
-      {data && (
-        <>
-          <ul className="flex flex-col gap-2">
-            {mergeByTime(data.slots, data.extras).map((item) =>
-              item.kind === 'slot' ? (
-                <li key={item.slot.id}>
-                  <MealCard
-                    slot={item.slot}
-                    entry={data.entries.get(item.slot.id)}
-                    status={slotStatus(item.slot, data.entries.get(item.slot.id), date, now, today)}
-                  />
-                </li>
+              {isToday ? (
+                // No hay días futuros: la flecha queda inactiva en hoy.
+                <span aria-hidden className="shrink-0 p-2 text-line">
+                  <ChevronRight size={20} />
+                </span>
               ) : (
-                <li key={item.entry.id}>
-                  <ExtraCard entry={item.entry} />
-                </li>
-              ),
+                <Link
+                  to={`/dia/${addDays(date, 1)}`}
+                  replace
+                  aria-label="Día siguiente"
+                  className="shrink-0 rounded-full p-2 text-ink-muted active:bg-neutral-bg"
+                >
+                  <ChevronRight size={20} />
+                </Link>
+              )}
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="min-w-0 truncate text-xs text-ink-muted">{daySubtitle(date, today)}</p>
+              {!isToday && (
+                <Link
+                  to={`/dia/${today}`}
+                  replace
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-2 py-0.5 text-xs font-medium text-accent"
+                >
+                  <Undo2 size={12} aria-hidden /> Hoy
+                </Link>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {stats && (
+              <StreakBadge stats={stats} expanded={calendarOpen} onClick={toggleCalendar} />
             )}
-          </ul>
-          <Link
-            to="extra"
-            className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line text-sm text-ink-muted active:bg-neutral-bg"
-          >
-            <Plus size={16} aria-hidden /> Añadir algo fuera de horario
-          </Link>
+            <ProgressRing done={done} total={total} />
+          </div>
+        </header>
 
-          {/* La clave sale de los datos, no de la URL: al cambiar de día, `data` sigue siendo
+        {calendarOpen && (
+          <CalendarPicker
+            key={date}
+            selected={date}
+            today={today}
+            onSelect={(d) => {
+              setCalendarOpen(false);
+              if (d !== date) navigate(`/dia/${d}`, { replace: true });
+            }}
+          />
+        )}
+
+        {data && (
+          <>
+            <ul className="flex flex-col gap-2">
+              {mergeByTime(data.slots, data.extras).map((item) =>
+                item.kind === 'slot' ? (
+                  <li key={item.slot.id}>
+                    <MealCard
+                      slot={item.slot}
+                      entry={data.entries.get(item.slot.id)}
+                      status={slotStatus(
+                        item.slot,
+                        data.entries.get(item.slot.id),
+                        date,
+                        now,
+                        today,
+                      )}
+                    />
+                  </li>
+                ) : (
+                  <li key={item.entry.id}>
+                    <ExtraCard entry={item.entry} />
+                  </li>
+                ),
+              )}
+            </ul>
+            <Link
+              to="extra"
+              className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line text-sm text-ink-muted active:bg-neutral-bg"
+            >
+              <Plus size={16} aria-hidden /> Añadir algo fuera de horario
+            </Link>
+
+            {/* La clave sale de los datos, no de la URL: al cambiar de día, `data` sigue siendo
               el del día anterior hasta que llega la consulta nueva, y la sección copia
               `initial` a su estado solo al montarse. */}
-          <DayLogSection key={data.dayLog.date} initial={data.dayLog} />
-        </>
-      )}
+            <DayLogSection key={data.dayLog.date} initial={data.dayLog} />
+          </>
+        )}
+      </div>
 
       <Outlet />
     </>

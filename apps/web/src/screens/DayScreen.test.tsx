@@ -1,5 +1,5 @@
 import { addDays, toLocalDate } from '@diet/shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { routes } from '../App';
@@ -136,6 +136,39 @@ describe('DayScreen', () => {
     renderAt(`/dia/${today}`);
     await user.click(await screen.findByRole('link', { name: 'Día anterior' }));
     expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
+  });
+
+  it('deslizar en horizontal cambia de día, sin pasar de hoy', async () => {
+    const router = renderAt(`/dia/${today}`);
+    const title = await screen.findByRole('heading', { name: 'Hoy' });
+    const swipe = (target: Element, dx: number, dy = 0) => {
+      const x = 200;
+      const y = 300;
+      fireEvent.touchStart(target, { touches: [{ clientX: x, clientY: y }] });
+      fireEvent.touchMove(target, { touches: [{ clientX: x + dx / 2, clientY: y + dy / 2 }] });
+      fireEvent.touchMove(target, { touches: [{ clientX: x + dx, clientY: y + dy }] });
+      fireEvent.touchEnd(target, { changedTouches: [{ clientX: x + dx, clientY: y + dy }] });
+    };
+
+    // Hoy no hay día siguiente.
+    swipe(title, -120);
+    expect(router.state.location.pathname).toBe(`/dia/${today}`);
+
+    swipe(title, 120);
+    expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`);
+
+    // Un gesto sobre todo vertical (scroll) o corto no cambia de día.
+    swipe(screen.getByRole('heading', { name: 'Ayer' }), 80, 150);
+    swipe(screen.getByRole('heading', { name: 'Ayer' }), 30);
+    expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`);
+
+    // Dentro de un campo de texto, tampoco.
+    swipe(screen.getByLabelText('Notas del día'), 120);
+    expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`);
+
+    swipe(screen.getByRole('heading', { name: 'Ayer' }), -120);
+    expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument();
   });
 
   it('al cambiar de día muestra el registro de ese día', async () => {
