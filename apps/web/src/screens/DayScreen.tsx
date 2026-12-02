@@ -148,7 +148,10 @@ export function DayScreen() {
             <Plus size={16} aria-hidden /> Añadir algo fuera de horario
           </Link>
 
-          <DayLogSection key={date} initial={data.dayLog} />
+          {/* La clave sale de los datos, no de la URL: al cambiar de día, `data` sigue siendo
+              el del día anterior hasta que llega la consulta nueva, y la sección copia
+              `initial` a su estado solo al montarse. */}
+          <DayLogSection key={data.dayLog.date} initial={data.dayLog} />
         </>
       )}
 

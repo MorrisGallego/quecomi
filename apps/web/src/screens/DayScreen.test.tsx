@@ -137,6 +137,30 @@ describe('DayScreen', () => {
     await user.click(await screen.findByRole('link', { name: 'Día anterior' }));
     expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
   });
+
+  it('al cambiar de día muestra el registro de ese día', async () => {
+    const user = userEvent.setup();
+    await updateDayLog(db, today, { activities: ['gym'], gym: true, stress: 4, workload: 2 });
+    renderAt(`/dia/${today}`);
+    expect(await screen.findByRole('checkbox', { name: 'Gimnasio' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Estrés: Alto' })).toBeChecked();
+
+    await user.click(screen.getByRole('link', { name: 'Día anterior' }));
+    expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Gimnasio' })).not.toBeChecked(),
+    );
+    expect(screen.getByRole('radio', { name: 'Estrés: Alto' })).not.toBeChecked();
+    expect(screen.getByText('Ninguna')).toBeInTheDocument();
+
+    // Y al volver, el de hoy sigue ahí (no se ha copiado a ayer).
+    await user.click(screen.getByRole('link', { name: 'Día siguiente' }));
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Gimnasio' })).toBeChecked());
+    const yesterday = await getDayLog(db, addDays(today, -1));
+    expect(yesterday.gym).toBe(false);
+    expect(yesterday.stress).toBeUndefined();
+    expect(yesterday.activities ?? []).toEqual([]);
+  });
 });
 
 describe('calendario y constancia', () => {
