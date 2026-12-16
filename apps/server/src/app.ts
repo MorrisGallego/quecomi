@@ -14,6 +14,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { openDb, serverSecret } from './db';
 import { type PushSender, pushRoutes, vapidKeys, webPushSender } from './push';
 import { decoySalt, RateLimiter, randomToken, safeEqual, sha256 } from './security';
+import { shareRoutes } from './shares';
 import * as v from './validate';
 import { BadRequest } from './validate';
 
@@ -26,6 +27,10 @@ export interface AppOptions {
   authRateLimit?: { max: number; windowMs: number };
   /** Envío de notificaciones (en tests, uno falso). Por defecto Web Push con VAPID. */
   pushSender?: PushSender;
+  /** Espacio total para los enlaces compartidos. */
+  shareQuotaBytes?: number;
+  /** Enlaces que se pueden crear por IP en la ventana. */
+  shareRateLimit?: { max: number; windowMs: number };
 }
 
 interface UserRow {
@@ -54,6 +59,8 @@ export function createApp(opts: AppOptions = {}) {
   const rl = opts.authRateLimit ?? { max: 20, windowMs: 15 * 60_000 };
   const ipLimiter = new RateLimiter(rl.max * 3, rl.windowMs, now);
   const userLimiter = new RateLimiter(rl.max, rl.windowMs, now);
+  const srl = opts.shareRateLimit ?? { max: 20, windowMs: 60 * 60_000 };
+  const shareLimiter = new RateLimiter(srl.max, srl.windowMs, now);
 
   const q = {
     userByName: db.query<UserRow, [string]>('SELECT * FROM users WHERE username = ?'),
@@ -218,6 +225,19 @@ export function createApp(opts: AppOptions = {}) {
     opts.pushSender ??
     webPushSender(vapidKeys(db), process.env.VAPID_SUBJECT ?? 'mailto:admin@localhost');
   pushRoutes(api, db, pushSender, { now, limited: (c) => limited(c as Context<Env>) });
+
+  // ─── Enlaces para compartir (sin cuenta) ───────────────────────────────────
+
+  shareRoutes(api, db, {
+    now,
+    quotaBytes: opts.shareQuotaBytes ?? 2 * 1024 ** 3,
+    limited: (c) => {
+      const wait = shareLimiter.hit(`share|${c.env?.ip ?? 'unknown'}`);
+      if (!wait) return null;
+      c.header('Retry-After', String(wait));
+      return c.json({ error: 'Has creado demasiados enlaces. Espera un poco.' }, 429);
+    },
+  });
 
   // ─── Rutas autenticadas ────────────────────────────────────────────────────
 

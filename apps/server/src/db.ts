@@ -7,6 +7,7 @@ import { dirname } from 'node:path';
  * - users: sal, parámetros KDF, DEK envueltas y SHA-256 de las credenciales derivadas.
  * - records: sobres cifrados con identificador opaco.
  * - blobs: fotos cifradas con identificador opaco.
+ * - shares: copias de solo lectura cifradas con una clave que el servidor nunca ve.
  */
 const MIGRATIONS: string[] = [
   `
@@ -65,6 +66,17 @@ const MIGRATIONS: string[] = [
     skip_date TEXT,
     PRIMARY KEY (device_id, key)
   );
+  `,
+  // v3: enlaces para compartir (independientes de las cuentas; caducan).
+  `
+  CREATE TABLE shares (
+    id TEXT PRIMARY KEY,
+    secret_hash BLOB NOT NULL,
+    data BLOB NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX shares_expires ON shares(expires_at);
   `,
 ];
 

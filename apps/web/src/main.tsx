@@ -15,16 +15,28 @@ import { SyncProvider } from './sync/SyncContext';
 const root = document.getElementById('root');
 if (!root) throw new Error('No se encontró #root');
 
-void requestPersistentStorage();
+if (window.location.pathname.startsWith('/compartido/')) {
+  // Enlace compartido (lo abre otra persona): solo lectura, sin base de datos
+  // local, sincronización ni avisos.
+  void import('./share/SharedView').then(({ SharedView }) =>
+    createRoot(root).render(
+      <StrictMode>
+        <SharedView path={window.location.pathname} hash={window.location.hash} />
+      </StrictMode>,
+    ),
+  );
+} else {
+  void requestPersistentStorage();
 
-const sync = new SyncManager(db, httpApi());
-sync.start();
-startPushController(db, pushHttp());
+  const sync = new SyncManager(db, httpApi());
+  sync.start();
+  startPushController(db, pushHttp());
 
-createRoot(root).render(
-  <StrictMode>
-    <SyncProvider manager={sync}>
-      <App />
-    </SyncProvider>
-  </StrictMode>,
-);
+  createRoot(root).render(
+    <StrictMode>
+      <SyncProvider manager={sync}>
+        <App />
+      </SyncProvider>
+    </StrictMode>,
+  );
+}

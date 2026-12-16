@@ -1,4 +1,4 @@
-import { activityNames, formatMinutes, isExtraSlotId } from '@diet/shared';
+import { activityNames, formatMinutes } from '@diet/shared';
 import type { jsPDF as JsPDF } from 'jspdf';
 import { parseLocalDate } from './format';
 import {
@@ -13,7 +13,7 @@ import {
   periodLabel,
   WARN,
 } from './pdf';
-import type { Report, ReportDay, ReportMeal } from './report';
+import { extrasIn, mealText, type Report, type ReportDay, tableSlots } from './report';
 
 // A4 apaisado: caben unas tres semanas por página.
 const M = 10;
@@ -232,42 +232,21 @@ function summaryLine(report: Report): string {
   ].join('   ·   ');
 }
 
-/** Texto de una toma en la tabla, indicando si se hizo fuera de casa. */
-function mealText(m: ReportMeal): string {
-  const text = m.description || 'Solo foto';
-  return m.ateOut ? `${text} (fuera de casa)` : text;
-}
-
 function buildColumns(
   report: Report,
   wrap: (s: string, width: number, max?: number) => string[],
 ): Column[] {
   const { options, days } = report;
 
-  // Una columna por comida configurada que aparezca en el periodo, por hora.
-  const slots = new Map<string, { name: string; time: string }>();
-  for (const d of days) {
-    for (const m of d.meals) {
-      if (!isExtraSlotId(m.slotId) && !slots.has(m.slotId)) {
-        slots.set(m.slotId, { name: m.slotName, time: m.time });
-      }
-    }
-  }
-  const sorted = [...slots].sort(([, a], [, b]) => a.time.localeCompare(b.time));
-  const slotCols: Column[] = sorted.map(([id, s], k) => {
-    // Lo de fuera de horario va en la celda de la comida a la que sigue por hora
-    // (lo anterior a la primera comida, en la primera).
-    const from = k === 0 ? '' : s.time;
-    const to = sorted[k + 1]?.[1].time ?? '99:99';
+  const slotCols: Column[] = tableSlots(days).map((s) => {
     return {
       title: s.name,
       cell: (day, w) => {
-        const extras = day.meals.filter((x) => x.extra && x.time >= from && x.time < to);
-        const extraLines = extras
+        const extraLines = extrasIn(day, s)
           .flatMap((x) => wrap(`+ ${x.time} ${x.slotName}: ${mealText(x)}`, w, MAX_EXTRA_LINES))
           .slice(0, MAX_EXTRA_LINES);
         const more = extraLines.length ? { lines: extraLines, color: MUTED } : undefined;
-        const m = day.meals.find((x) => x.slotId === id);
+        const m = day.meals.find((x) => x.slotId === s.id);
         // Esa comida no existía ese día.
         if (!m) return { lines: [], fill: MISSING, more };
         if (!m.logged) return { lines: ['–'], color: MUTED, more };

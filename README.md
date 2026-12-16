@@ -104,13 +104,14 @@ internos de las demás, y los nombres de servicio no chocan entre apps.
 
 ### Variables del servidor
 
-| Variable        | Por defecto              | Uso                                                    |
-| --------------- | ------------------------ | ------------------------------------------------------ |
-| `PORT`          | `8787`                   | Puerto HTTP                                            |
-| `DB_PATH`       | `./data/diet.sqlite`     | Base de datos SQLite (`:memory:` para pruebas)         |
-| `QUOTA_MB`      | `1024`                   | Espacio máximo por cuenta                              |
-| `VAPID_SUBJECT` | `mailto:admin@localhost` | Contacto para los servicios push (Apple lo exige real) |
-| `TRUST_PROXY`   | —                        | `1` detrás de un proxy: IP real desde X-Forwarded-For  |
+| Variable         | Por defecto              | Uso                                                    |
+| ---------------- | ------------------------ | ------------------------------------------------------ |
+| `PORT`           | `8787`                   | Puerto HTTP                                            |
+| `DB_PATH`        | `./data/diet.sqlite`     | Base de datos SQLite (`:memory:` para pruebas)         |
+| `QUOTA_MB`       | `1024`                   | Espacio máximo por cuenta                              |
+| `SHARE_QUOTA_MB` | `2048`                   | Espacio total para los enlaces compartidos             |
+| `VAPID_SUBJECT`  | `mailto:admin@localhost` | Contacto para los servicios push (Apple lo exige real) |
+| `TRUST_PROXY`    | —                        | `1` detrás de un proxy: IP real desde X-Forwarded-For  |
 
 ## Modelo de seguridad
 
@@ -126,5 +127,9 @@ internos de las demás, y los nombres de servicio no chocan entre apps.
   contraseña, los datos del servidor no se pueden recuperar (por diseño).
 - **Avisos:** cada dispositivo se registra aparte de la cuenta; el servidor solo conoce
   claves aleatorias y horas. El texto del aviso se compone en el móvil.
+- **Enlaces para compartir:** la copia se cifra en el dispositivo (AES-256-GCM) con una clave
+  aleatoria que va solo en el fragmento `#` del enlace, que el navegador nunca envía. El
+  servidor guarda bytes opacos hasta que caducan (1, 7 o 30 días) o se revocan.
 - **Lo que sí ve el servidor:** el nombre de usuario, cuántos registros hay y su tamaño
-  aproximado, cuándo se sincroniza, y las horas de los avisos.
+  aproximado, cuándo se sincroniza, las horas de los avisos, y el tamaño y la caducidad de
+  los enlaces compartidos.

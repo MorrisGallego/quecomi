@@ -92,8 +92,8 @@ describe('Exportar desde el historial', () => {
     await saveMeal(db, { date: addDays(today, -10), slotId: slot!.id, description: 'Fuera' });
 
     renderAt('/historial');
-    await user.click(await screen.findByRole('link', { name: 'Exportar' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Exportar PDF' });
+    await user.click(await screen.findByRole('link', { name: 'Compartir' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Compartir con la nutricionista' });
     expect(await within(dialog).findByText(/1 de 35 comidas · 0 fotos/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('radio', { name: '14 días' }));
@@ -123,7 +123,9 @@ describe('Exportar desde el historial', () => {
 
   it('la antigua ruta /exportar lleva a la hoja', async () => {
     const router = renderAt('/exportar');
-    expect(await screen.findByRole('dialog', { name: 'Exportar PDF' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('dialog', { name: 'Compartir con la nutricionista' }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/historial/exportar');
   });
 });

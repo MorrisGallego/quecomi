@@ -7,6 +7,7 @@ services:
     environment:
       VAPID_SUBJECT: "${VAPID_SUBJECT:?Define VAPID_SUBJECT en .env (mailto o https)}"
       QUOTA_MB: "${QUOTA_MB:-1024}"
+      SHARE_QUOTA_MB: "${SHARE_QUOTA_MB:-2048}"
       # Detrás de Caddy: la IP real del cliente llega en X-Forwarded-For.
       TRUST_PROXY: "1"
     volumes:

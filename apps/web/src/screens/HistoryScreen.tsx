@@ -1,6 +1,6 @@
 import { addDays, isExtraSlotId } from '@diet/shared';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Dumbbell, FileDown, MapPin, NotebookPen, Search, Sparkles } from 'lucide-react';
+import { Dumbbell, MapPin, NotebookPen, Search, Share2, Sparkles } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, Outlet } from 'react-router';
 import { MealThumb } from '../components/MealThumb';
@@ -14,7 +14,7 @@ const PAGE = 40;
 
 /**
  * Historial de tomas registradas, de la más reciente a la más antigua y
- * agrupadas por día. Desde aquí se exporta el PDF para la nutricionista.
+ * agrupadas por día. Desde aquí se comparte con la nutricionista (PDF o enlace).
  */
 export function HistoryScreen() {
   const db = useDb();
@@ -58,7 +58,7 @@ export function HistoryScreen() {
           to="exportar"
           className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-sm font-medium active:bg-neutral-bg"
         >
-          <FileDown size={16} aria-hidden /> Exportar
+          <Share2 size={16} aria-hidden /> Compartir
         </Link>
       </div>
 

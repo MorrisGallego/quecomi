@@ -189,6 +189,49 @@ export function dayDetails(d: ReportDay): string[] {
   return parts;
 }
 
+// ─── Tabla (PDF y enlace compartido) ──────────────────────────────────────────
+
+export interface TableSlot {
+  id: string;
+  name: string;
+  time: LocalTime;
+  /** Los registros fuera de horario con hora en [from, to) van en la celda de esta comida. */
+  from: string;
+  to: string;
+}
+
+/**
+ * Columnas de la tabla: una por comida configurada que aparezca en el periodo,
+ * por hora. Lo de fuera de horario va en la celda de la comida a la que sigue
+ * por hora (lo anterior a la primera comida, en la primera).
+ */
+export function tableSlots(days: ReportDay[]): TableSlot[] {
+  const slots = new Map<string, { name: string; time: LocalTime }>();
+  for (const d of days) {
+    for (const m of d.meals) {
+      if (!m.extra && !slots.has(m.slotId)) slots.set(m.slotId, { name: m.slotName, time: m.time });
+    }
+  }
+  const sorted = [...slots].sort(([, a], [, b]) => a.time.localeCompare(b.time));
+  return sorted.map(([id, s], k) => ({
+    id,
+    ...s,
+    from: k === 0 ? '' : s.time,
+    to: sorted[k + 1]?.[1].time ?? '99:99',
+  }));
+}
+
+/** Registros fuera de horario que van en la celda de `slot` ese día. */
+export function extrasIn(day: ReportDay, slot: TableSlot): ReportMeal[] {
+  return day.meals.filter((x) => x.extra && x.time >= slot.from && x.time < slot.to);
+}
+
+/** Texto de una toma en la tabla, indicando si se hizo fuera de casa. */
+export function mealText(m: ReportMeal): string {
+  const text = m.description || 'Solo foto';
+  return m.ateOut ? `${text} (fuera de casa)` : text;
+}
+
 /** Detallado: un bloque por día con fotos. Tabla: una fila por día, varias semanas por página. */
 export type ReportLayout = 'detailed' | 'table';
 

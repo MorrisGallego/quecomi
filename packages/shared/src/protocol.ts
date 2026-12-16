@@ -157,3 +157,24 @@ export interface PushPayload {
 }
 
 export const PUSH_LIMITS = { maxItems: 12, keyRe: /^[A-Za-z0-9_-]{8,32}$/ } as const;
+
+// ─── Enlaces para compartir ──────────────────────────────────────────────────
+//
+// Una copia de solo lectura del historial (p. ej. para la nutricionista), cifrada
+// en el dispositivo con una clave aleatoria que solo viaja en el fragmento (#) del
+// enlace: el servidor guarda bytes opacos y los borra al caducar. Tampoco van
+// ligados a la cuenta: quien lo crea recibe un secreto para revocarlo.
+
+export interface ShareCreateResponse {
+  id: string;
+  secret: string;
+  /** Milisegundos desde epoch. */
+  expiresAt: number;
+}
+
+export const SHARE_LIMITS = {
+  /** Tamaño máximo de una copia cifrada (con fotos). */
+  maxBytes: 48 * 1024 * 1024,
+  /** Duraciones permitidas, en días. */
+  expiryDays: [1, 7, 30],
+} as const;

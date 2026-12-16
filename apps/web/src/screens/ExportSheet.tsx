@@ -16,6 +16,7 @@ import {
   reportFileName,
 } from '../lib/report';
 import { useNow } from '../lib/useToday';
+import { ShareLinkPanel } from '../share/ShareLinkPanel';
 
 type Preset = 'week' | 'twoWeeks' | 'month' | 'custom';
 
@@ -29,9 +30,13 @@ const PRESETS: { id: Preset; label: string }[] = [
 const PRESET_DAYS: Record<Exclude<Preset, 'custom'>, number> = { week: 7, twoWeeks: 14, month: 30 };
 const MAX_DAYS = 92;
 
-const LAYOUTS: { id: ReportLayout; label: string; hint: string }[] = [
-  { id: 'detailed', label: 'Detallado', hint: 'Un bloque por día, con fotos' },
-  { id: 'table', label: 'Tabla', hint: 'Una fila por día, varias semanas por hoja' },
+/** PDF (detallado o tabla) o un enlace web de solo lectura que caduca. */
+type Format = ReportLayout | 'link';
+
+const LAYOUTS: { id: Format; label: string; hint: string }[] = [
+  { id: 'detailed', label: 'PDF detallado', hint: 'Un bloque por día, con fotos' },
+  { id: 'table', label: 'PDF en tabla', hint: 'Una fila por día' },
+  { id: 'link', label: 'Enlace', hint: 'Se abre en el navegador y caduca' },
 ];
 
 const OPTION_LABELS: { key: keyof ReportOptions; label: string }[] = [
@@ -43,14 +48,14 @@ const OPTION_LABELS: { key: keyof ReportOptions; label: string }[] = [
 
 const dayShort = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric' });
 
-/** Hoja para generar el PDF para la nutricionista: `/historial/exportar`. */
+/** Hoja para compartir el diario con la nutricionista (PDF o enlace): `/historial/exportar`. */
 export function ExportSheet() {
   const close = useCloseTo('/historial');
   return (
     <Sheet labelledBy="export-title" onClose={close}>
       <div className="mb-3 flex items-center justify-between">
         <h2 id="export-title" className="text-base font-medium">
-          Exportar PDF
+          Compartir con la nutricionista
         </h2>
         <button
           type="button"
@@ -74,7 +79,7 @@ function ExportForm() {
 
   const [preset, setPreset] = useState<Preset>('week');
   const [custom, setCustom] = useState({ from: addDays(today, -6), to: today });
-  const [layout, setLayout] = useState<ReportLayout>('detailed');
+  const [layout, setLayout] = useState<Format>('detailed');
   const [options, setOptions] = useState(DEFAULT_REPORT_OPTIONS);
   const [pdf, setPdf] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,7 +124,11 @@ function ExportForm() {
               const photo = await db.photos.get(id);
               return photo && !photo.deleted ? photoToPdfImage(photo.blob) : null;
             });
-      setPdf(new File([blob], reportFileName(report, layout), { type: 'application/pdf' }));
+      setPdf(
+        new File([blob], reportFileName(report, layout === 'table' ? 'table' : 'detailed'), {
+          type: 'application/pdf',
+        }),
+      );
     } catch (err) {
       console.error(err);
       setError('No se pudo generar el PDF. Prueba sin fotos o con menos días.');
@@ -145,7 +154,7 @@ function ExportForm() {
         <h3 id="layout-title" className="mb-2 text-sm text-ink-muted">
           Formato
         </h3>
-        <fieldset aria-labelledby="layout-title" className="mb-3 grid grid-cols-2 gap-1.5">
+        <fieldset aria-labelledby="layout-title" className="mb-3 grid grid-cols-3 gap-1.5">
           {LAYOUTS.map((l) => (
             <label
               key={l.id}
@@ -286,68 +295,72 @@ function ExportForm() {
         </section>
       )}
 
-      <div className="mt-5 flex flex-col gap-2">
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-        {!pdf ? (
-          <button
-            type="button"
-            onClick={generate}
-            disabled={!report || busy}
-            className="flex h-12 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-on-primary disabled:opacity-50"
-          >
-            {busy ? (
-              <>
-                <LoaderCircle size={18} className="animate-spin" aria-hidden /> Generando PDF…
-              </>
-            ) : (
-              <>
-                <FileText size={18} aria-hidden /> Generar PDF
-              </>
-            )}
-          </button>
-        ) : (
-          <>
-            <p className="flex items-center gap-2 text-sm text-ok">
-              <FileText size={16} aria-hidden /> {pdf.name} ·{' '}
-              {Math.max(1, Math.round(pdf.size / 1024))} KB
+      {layout === 'link' ? (
+        <ShareLinkPanel report={report} />
+      ) : (
+        <div className="mt-5 flex flex-col gap-2">
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
             </p>
-            <div className="flex gap-2">
-              {canShareFile(pdf) && (
+          )}
+          {!pdf ? (
+            <button
+              type="button"
+              onClick={generate}
+              disabled={!report || busy}
+              className="flex h-12 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-on-primary disabled:opacity-50"
+            >
+              {busy ? (
+                <>
+                  <LoaderCircle size={18} className="animate-spin" aria-hidden /> Generando PDF…
+                </>
+              ) : (
+                <>
+                  <FileText size={18} aria-hidden /> Generar PDF
+                </>
+              )}
+            </button>
+          ) : (
+            <>
+              <p className="flex items-center gap-2 text-sm text-ok">
+                <FileText size={16} aria-hidden /> {pdf.name} ·{' '}
+                {Math.max(1, Math.round(pdf.size / 1024))} KB
+              </p>
+              <div className="flex gap-2">
+                {canShareFile(pdf) && (
+                  <button
+                    type="button"
+                    onClick={share}
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-on-primary"
+                  >
+                    <Share2 size={18} aria-hidden /> Compartir
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={share}
-                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary font-medium text-on-primary"
+                  onClick={() => downloadFile(pdf)}
+                  className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-line font-medium active:bg-neutral-bg"
                 >
-                  <Share2 size={18} aria-hidden /> Compartir
+                  <Download size={18} aria-hidden /> Descargar
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => downloadFile(pdf)}
-                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-line font-medium active:bg-neutral-bg"
-              >
-                <Download size={18} aria-hidden /> Descargar
-              </button>
-              <button
-                type="button"
-                aria-label="Ver PDF"
-                onClick={() => {
-                  const url = URL.createObjectURL(pdf);
-                  window.open(url, '_blank', 'noopener');
-                  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-                }}
-                className="flex h-12 w-12 items-center justify-center rounded-lg border border-line active:bg-neutral-bg"
-              >
-                <Eye size={18} />
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+                <button
+                  type="button"
+                  aria-label="Ver PDF"
+                  onClick={() => {
+                    const url = URL.createObjectURL(pdf);
+                    window.open(url, '_blank', 'noopener');
+                    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                  }}
+                  className="flex h-12 w-12 items-center justify-center rounded-lg border border-line active:bg-neutral-bg"
+                >
+                  <Eye size={18} />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </>
   );
 }

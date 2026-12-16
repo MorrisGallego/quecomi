@@ -1,10 +1,12 @@
 import { createApp } from './app';
 import { openDb } from './db';
 import { runDue, vapidKeys, webPushSender } from './push';
+import { purgeExpiredShares } from './shares';
 
 const port = Number(process.env.PORT ?? 8787);
 const dbPath = process.env.DB_PATH ?? './data/diet.sqlite';
 const quotaMb = Number(process.env.QUOTA_MB ?? 1024);
+const shareQuotaMb = Number(process.env.SHARE_QUOTA_MB ?? 2048);
 const vapidSubject = process.env.VAPID_SUBJECT ?? 'mailto:admin@localhost';
 /** Detrás de un proxy (Caddy), la IP real llega en X-Forwarded-For. */
 const trustProxy = process.env.TRUST_PROXY === '1';
@@ -18,7 +20,12 @@ function clientIp(req: Request, direct: string | undefined): string | undefined 
 
 const db = openDb(dbPath);
 const pushSender = webPushSender(vapidKeys(db), vapidSubject);
-const app = createApp({ db, quotaBytes: quotaMb * 1024 * 1024, pushSender });
+const app = createApp({
+  db,
+  quotaBytes: quotaMb * 1024 * 1024,
+  shareQuotaBytes: shareQuotaMb * 1024 * 1024,
+  pushSender,
+});
 
 Bun.serve({
   port,
@@ -46,5 +53,11 @@ setInterval(async () => {
     running = false;
   }
 }, 30_000);
+
+// Los enlaces compartidos caducados se borran cada hora (y al crear uno nuevo).
+setInterval(() => {
+  const n = purgeExpiredShares(db);
+  if (n) console.log(`[shares] ${n} enlace(s) caducados borrados`);
+}, 60 * 60_000);
 
 console.log(`Servidor escuchando en http://localhost:${port} (BD: ${dbPath})`);
