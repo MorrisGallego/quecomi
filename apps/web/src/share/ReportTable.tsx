@@ -46,7 +46,8 @@ export function ReportTable({
             </th>
             {slots.map((s) => (
               <th key={s.id} scope="col" className="px-2 py-2 font-medium">
-                {s.name} <span className="font-normal text-ink-muted">{s.time}</span>
+                <span className="mr-1 font-normal tabular-nums text-ink-muted">{s.time}</span>{' '}
+                {s.name}
               </th>
             ))}
             {exercise && (
