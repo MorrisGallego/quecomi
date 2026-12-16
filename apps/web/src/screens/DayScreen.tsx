@@ -109,7 +109,7 @@ export function DayScreen() {
       <div
         ref={pager}
         data-day-pager
-        className="-mx-4 flex snap-x snap-mandatory items-start overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-4 flex snap-x snap-mandatory md:-mx-8 items-start overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {days.map((d) => {
           const current = d === date;
@@ -120,7 +120,7 @@ export function DayScreen() {
               key={d}
               inert={!current}
               aria-hidden={!current || undefined}
-              className="relative w-full shrink-0 snap-center snap-always px-4"
+              className="relative w-full shrink-0 snap-center snap-always px-4 md:px-8"
             >
               <DayPane
                 date={d}
@@ -243,34 +243,45 @@ function DayPane({
       )}
 
       {data && (
-        <>
-          <ul className="flex flex-col gap-2">
-            {mergeByTime(data.slots, data.extras).map((item) =>
-              item.kind === 'slot' ? (
-                <li key={item.slot.id}>
-                  <MealCard
-                    date={date}
-                    slot={item.slot}
-                    entry={data.entries.get(item.slot.id)}
-                    status={slotStatus(item.slot, data.entries.get(item.slot.id), date, now, today)}
-                  />
-                </li>
-              ) : (
-                <li key={item.entry.id}>
-                  <ExtraCard date={date} entry={item.entry} />
-                </li>
-              ),
-            )}
-          </ul>
-          <Link
-            to={`/dia/${date}/extra`}
-            className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line text-sm text-ink-muted active:bg-neutral-bg"
-          >
-            <Plus size={16} aria-hidden /> Añadir algo fuera de horario
-          </Link>
+        // En pantallas anchas, las comidas a la izquierda y el resto del día a la derecha.
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start lg:gap-8">
+          <div>
+            <ul className="flex flex-col gap-2">
+              {mergeByTime(data.slots, data.extras).map((item) =>
+                item.kind === 'slot' ? (
+                  <li key={item.slot.id}>
+                    <MealCard
+                      date={date}
+                      slot={item.slot}
+                      entry={data.entries.get(item.slot.id)}
+                      status={slotStatus(
+                        item.slot,
+                        data.entries.get(item.slot.id),
+                        date,
+                        now,
+                        today,
+                      )}
+                    />
+                  </li>
+                ) : (
+                  <li key={item.entry.id}>
+                    <ExtraCard date={date} entry={item.entry} />
+                  </li>
+                ),
+              )}
+            </ul>
+            <Link
+              to={`/dia/${date}/extra`}
+              className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line text-sm text-ink-muted active:bg-neutral-bg md:hover:bg-neutral-bg"
+            >
+              <Plus size={16} aria-hidden /> Añadir algo fuera de horario
+            </Link>
+          </div>
 
-          <DayLogSection initial={data.dayLog} />
-        </>
+          <div className="lg:[&>section:first-child]:mt-0">
+            <DayLogSection initial={data.dayLog} />
+          </div>
+        </div>
       )}
     </>
   );
@@ -292,7 +303,7 @@ function ExtraCard({ date, entry }: { date: LocalDate; entry: MealEntry }) {
   return (
     <Link
       to={`/dia/${date}/comida/${encodeURIComponent(entry.slotId)}`}
-      className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
+      className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg md:hover:bg-neutral-bg"
     >
       <MealThumb entry={entry} fallback={<Sparkles size={20} aria-hidden />} />
       <div className="min-w-0 flex-1">
@@ -355,7 +366,7 @@ function MealCard({
   return (
     <Link
       to={`/dia/${date}/comida/${slot.id}`}
-      className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
+      className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg md:hover:bg-neutral-bg"
     >
       <MealThumb
         entry={entry}

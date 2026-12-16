@@ -32,90 +32,105 @@ export function SettingsScreen() {
     <>
       <h1 className="mb-4 text-xl font-medium">Ajustes</h1>
 
-      <section aria-labelledby="slots-title">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 id="slots-title" className="font-medium">
-            Comidas del día
-          </h2>
-          {slots && slots.length < MAX_SLOTS && (
-            <Link
-              to="comida/nueva"
-              className="-mr-2 flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-accent active:bg-neutral-bg"
-            >
-              <Plus size={16} aria-hidden /> Añadir
-            </Link>
+      {/* En pantallas anchas: comidas y avisos a la izquierda; datos y cuenta a la derecha. */}
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+        <div>
+          <section aria-labelledby="slots-title">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 id="slots-title" className="font-medium">
+                Comidas del día
+              </h2>
+              {slots && slots.length < MAX_SLOTS && (
+                <Link
+                  to="comida/nueva"
+                  className="-mr-2 flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-accent active:bg-neutral-bg"
+                >
+                  <Plus size={16} aria-hidden /> Añadir
+                </Link>
+              )}
+            </div>
+            <ul className="divide-y divide-line rounded-xl border border-line bg-card">
+              {slots?.map((s) => (
+                <li key={s.id} className="flex items-center gap-2 pr-3">
+                  <Link
+                    to={`comida/${s.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-2 py-3 pl-3 active:bg-neutral-bg"
+                  >
+                    <span className="w-12 shrink-0 text-sm tabular-nums text-ink-muted">
+                      {s.time}
+                    </span>
+                    <span className="truncate">{s.name}</span>
+                    <ChevronRight
+                      size={16}
+                      className="ml-auto shrink-0 text-ink-muted"
+                      aria-hidden
+                    />
+                  </Link>
+                  {s.reminderEnabled && remindersOn ? (
+                    <Bell size={16} className="shrink-0 text-ink" aria-hidden />
+                  ) : (
+                    <BellOff size={16} className="shrink-0 text-ink-muted" aria-hidden />
+                  )}
+                  <Switch
+                    label={`Aviso de ${s.name}`}
+                    checked={s.reminderEnabled}
+                    onChange={(v) => void setSlotReminder(db, s.id, v)}
+                  />
+                </li>
+              ))}
+              {slots?.length === 0 && (
+                <li className="p-4 text-center text-sm text-ink-muted">
+                  Añade tu primera comida para empezar.
+                </li>
+              )}
+            </ul>
+            <p className="mt-1.5 px-1 text-xs text-ink-muted">
+              Los cambios se aplican desde hoy. Los días anteriores conservan sus comidas.
+            </p>
+          </section>
+
+          {settings && (
+            <section aria-labelledby="reminders-title" className="mt-6">
+              <h2 id="reminders-title" className="mb-2 font-medium">
+                Recordatorios
+              </h2>
+              <div className="divide-y divide-line rounded-xl border border-line bg-card">
+                <Row
+                  title="Recordatorios"
+                  subtitle={remindersOn ? 'Activados' : 'Todos desactivados'}
+                >
+                  <Switch
+                    label="Recordatorios"
+                    checked={remindersOn}
+                    onChange={(v) => patch({ remindersEnabled: v })}
+                  />
+                </Row>
+                <DelayRow
+                  value={settings.reminderDelayMin}
+                  disabled={!remindersOn}
+                  onChange={(reminderDelayMin) => patch({ reminderDelayMin })}
+                />
+                <EndOfDayRow
+                  settings={settings}
+                  disabled={!remindersOn}
+                  onChange={(endOfDayReminder) => patch({ endOfDayReminder })}
+                />
+                <PushDeviceRow />
+              </div>
+              <p className="mt-1.5 px-1 text-xs text-ink-muted">
+                El servidor solo conoce las horas de aviso, no a qué comida corresponden: el texto
+                se escribe en tu móvil. No hace falta tener cuenta.
+              </p>
+            </section>
           )}
         </div>
-        <ul className="divide-y divide-line rounded-xl border border-line bg-card">
-          {slots?.map((s) => (
-            <li key={s.id} className="flex items-center gap-2 pr-3">
-              <Link
-                to={`comida/${s.id}`}
-                className="flex min-w-0 flex-1 items-center gap-2 py-3 pl-3 active:bg-neutral-bg"
-              >
-                <span className="w-12 shrink-0 text-sm tabular-nums text-ink-muted">{s.time}</span>
-                <span className="truncate">{s.name}</span>
-                <ChevronRight size={16} className="ml-auto shrink-0 text-ink-muted" aria-hidden />
-              </Link>
-              {s.reminderEnabled && remindersOn ? (
-                <Bell size={16} className="shrink-0 text-ink" aria-hidden />
-              ) : (
-                <BellOff size={16} className="shrink-0 text-ink-muted" aria-hidden />
-              )}
-              <Switch
-                label={`Aviso de ${s.name}`}
-                checked={s.reminderEnabled}
-                onChange={(v) => void setSlotReminder(db, s.id, v)}
-              />
-            </li>
-          ))}
-          {slots?.length === 0 && (
-            <li className="p-4 text-center text-sm text-ink-muted">
-              Añade tu primera comida para empezar.
-            </li>
-          )}
-        </ul>
-        <p className="mt-1.5 px-1 text-xs text-ink-muted">
-          Los cambios se aplican desde hoy. Los días anteriores conservan sus comidas.
-        </p>
-      </section>
-
-      {settings && (
-        <section aria-labelledby="reminders-title" className="mt-6">
-          <h2 id="reminders-title" className="mb-2 font-medium">
-            Recordatorios
-          </h2>
-          <div className="divide-y divide-line rounded-xl border border-line bg-card">
-            <Row title="Recordatorios" subtitle={remindersOn ? 'Activados' : 'Todos desactivados'}>
-              <Switch
-                label="Recordatorios"
-                checked={remindersOn}
-                onChange={(v) => patch({ remindersEnabled: v })}
-              />
-            </Row>
-            <DelayRow
-              value={settings.reminderDelayMin}
-              disabled={!remindersOn}
-              onChange={(reminderDelayMin) => patch({ reminderDelayMin })}
-            />
-            <EndOfDayRow
-              settings={settings}
-              disabled={!remindersOn}
-              onChange={(endOfDayReminder) => patch({ endOfDayReminder })}
-            />
-            <PushDeviceRow />
-          </div>
-          <p className="mt-1.5 px-1 text-xs text-ink-muted">
-            El servidor solo conoce las horas de aviso, no a qué comida corresponden: el texto se
-            escribe en tu móvil. No hace falta tener cuenta.
-          </p>
-        </section>
-      )}
-
-      <SyncSection />
-      <InstallSection />
-      <StorageSection />
-      <BackupSection />
+        <div className="lg:[&>section:first-child]:mt-0">
+          <SyncSection />
+          <InstallSection />
+          <StorageSection />
+          <BackupSection />
+        </div>
+      </div>
       <Outlet />
     </>
   );

@@ -62,7 +62,7 @@ export function HistoryScreen() {
         </Link>
       </div>
 
-      <div className="relative mb-4">
+      <div className="relative mb-4 md:max-w-md">
         <label htmlFor={searchId} className="sr-only">
           Buscar en el historial
         </label>
@@ -122,7 +122,7 @@ export function HistoryScreen() {
                 </span>
               )}
             </div>
-            <ul className="flex flex-col gap-2">
+            <ul className="grid gap-2 md:grid-cols-2">
               {items.map((item) => (
                 <li key={item.entry.id}>
                   <HistoryRow date={date} item={item} />
@@ -157,7 +157,7 @@ function HistoryRow({ date, item }: { date: string; item: HistoryItem }) {
     <Link
       to={`/dia/${date}/comida/${encodeURIComponent(entry.slotId)}`}
       aria-label={`${name}, ${time}, ${longLabel(date)}${entry.ateOut ? ', fuera de casa' : ''}: ${entry.description || 'foto sin descripción'}`}
-      className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg"
+      className="flex h-full items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg md:hover:bg-neutral-bg"
     >
       <MealThumb
         entry={entry}

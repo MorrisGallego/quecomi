@@ -15,7 +15,7 @@ export function useCloseTo(fallback: string) {
   };
 }
 
-/** Hoja inferior modal. */
+/** Hoja inferior modal (en escritorio, un diálogo centrado). */
 export function Sheet({
   labelledBy,
   onClose,
@@ -32,7 +32,7 @@ export function Sheet({
   });
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center">
+    <div className="fixed inset-0 z-20 flex items-end justify-center md:items-center md:p-6">
       <button
         type="button"
         aria-label="Cerrar"
@@ -44,7 +44,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:max-w-lg md:rounded-2xl md:p-6"
       >
         {children}
       </div>
