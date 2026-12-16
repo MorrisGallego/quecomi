@@ -64,8 +64,6 @@ describe('copia para compartir', () => {
   });
 
   it('la clave va en el fragmento del enlace', () => {
-    expect(shareUrl('abc', 'k3y', 'https://x.example')).toBe(
-      'https://x.example/compartido/abc#k3y',
-    );
+    expect(shareUrl('abc', 'k3y', 'https://x.example')).toBe('https://x.example/shared/abc#k3y');
   });
 });

@@ -44,7 +44,7 @@ describe('DayScreen', () => {
   it('redirige / a hoy y muestra 0/5', async () => {
     const router = renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/dia/${today}`);
+    expect(router.state.location.pathname).toBe(`/day/${today}`);
     expect(
       await screen.findByRole('img', { name: '0 de 5 comidas registradas' }),
     ).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe('DayScreen', () => {
 
   it('registra una comida desde el editor y actualiza el progreso', async () => {
     const user = userEvent.setup();
-    const router = renderAt(`/dia/${today}`);
+    const router = renderAt(`/day/${today}`);
 
     await user.click(await screen.findByRole('link', { name: /Desayuno/ }));
     const dialog = await screen.findByRole('dialog');
@@ -64,14 +64,14 @@ describe('DayScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    expect(router.state.location.pathname).toBe(`/dia/${today}`);
+    expect(router.state.location.pathname).toBe(`/day/${today}`);
     expect(await screen.findByText('Avena con fruta')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: '1 de 5 comidas registradas' })).toBeInTheDocument();
   });
 
   it('marca una comida como hecha fuera de casa', async () => {
     const user = userEvent.setup();
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
 
     await user.click(await screen.findByRole('link', { name: /Comida/ }));
     let dialog = await screen.findByRole('dialog');
@@ -95,7 +95,7 @@ describe('DayScreen', () => {
 
   it('guarda el registro del día', async () => {
     const user = userEvent.setup();
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
 
     // Duración y detalles solo aparecen al elegir una actividad.
     expect(screen.queryByLabelText('Detalles (opcional)')).toBeNull();
@@ -126,20 +126,20 @@ describe('DayScreen', () => {
 
   it('un día antiguo con solo "gimnasio" se muestra como Gimnasio', async () => {
     await updateDayLog(db, today, { gym: true, exercise: 'Pierna' });
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
     expect(await screen.findByRole('checkbox', { name: 'Gimnasio' })).toBeChecked();
     expect(screen.getByLabelText('Detalles (opcional)')).toHaveValue('Pierna');
   });
 
   it('navega entre días', async () => {
     const user = userEvent.setup();
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
     await user.click(await screen.findByRole('link', { name: 'Día anterior' }));
     expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
   });
 
   it('los días forman una tira: al asentarse el scroll en un vecino, ese pasa a ser el día', async () => {
-    const router = renderAt(`/dia/${today}`);
+    const router = renderAt(`/day/${today}`);
     await screen.findByRole('heading', { name: 'Hoy' });
     const pager = document.querySelector<HTMLElement>('[data-day-pager]')!;
     // jsdom no maqueta: cada día mide 400 px.
@@ -154,17 +154,17 @@ describe('DayScreen', () => {
     // A medio camino no cambia nada.
     scrollTo(180);
     await new Promise((r) => setTimeout(r, 200));
-    expect(router.state.location.pathname).toBe(`/dia/${today}`);
+    expect(router.state.location.pathname).toBe(`/day/${today}`);
 
     scrollTo(0);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${addDays(today, -1)}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/day/${addDays(today, -1)}`));
     expect(await screen.findByRole('heading', { name: 'Ayer' })).toBeInTheDocument();
     // La tira se recoloca con ayer en el centro y un vecino a cada lado.
     expect(pager.children).toHaveLength(3);
     expect(pager.scrollLeft).toBe(400);
 
     scrollTo(800);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${today}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/day/${today}`));
     // Solo el día actual es accesible; los vecinos están inertes.
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
@@ -172,7 +172,7 @@ describe('DayScreen', () => {
   it('al cambiar de día muestra el registro de ese día', async () => {
     const user = userEvent.setup();
     await updateDayLog(db, today, { activities: ['gym'], gym: true, stress: 4, workload: 2 });
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
     expect(await screen.findByRole('checkbox', { name: 'Gimnasio' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Estrés: Alto' })).toBeChecked();
 
@@ -199,7 +199,7 @@ describe('DayScreen', () => {
 describe('calendario y constancia', () => {
   it('el título despliega el calendario y permite saltar a otro día', async () => {
     const user = userEvent.setup();
-    const router = renderAt(`/dia/${today}`);
+    const router = renderAt(`/day/${today}`);
     const title = await screen.findByRole('button', { name: 'Hoy' });
     expect(title).toHaveAttribute('aria-expanded', 'false');
     await user.click(title);
@@ -208,7 +208,7 @@ describe('calendario y constancia', () => {
     const month = within(cal).getByRole('group', { name: monthTitle(yearMonthOf(today)) });
     const day1 = within(month).getByRole('button', { name: /^1 de / });
     await user.click(day1);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${today.slice(0, 8)}01`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/day/${today.slice(0, 8)}01`));
     expect(screen.queryByRole('region', { name: 'Calendario' })).toBeNull();
   });
 
@@ -217,7 +217,7 @@ describe('calendario y constancia', () => {
     for (const d of [addDays(today, -1), addDays(today, -2), addDays(today, -5)]) {
       for (const s of slots) await saveMeal(db, { date: d, slotId: s.id, description: 'x' });
     }
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
     const badge = await screen.findByRole('button', {
       // jsdom no conserva el espacio inicial del texto oculto; un navegador sí.
       name: /3\/30\s*días completos de los últimos 30/,
@@ -230,30 +230,30 @@ describe('calendario y constancia', () => {
 
 describe('cabecera y días futuros', () => {
   it('no deja abrir días futuros: redirige a hoy y sin flecha a mañana', async () => {
-    const router = renderAt(`/dia/${addDays(today, 3)}/comida/x`);
+    const router = renderAt(`/day/${addDays(today, 3)}/meal/x`);
     expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/dia/${today}`);
+    expect(router.state.location.pathname).toBe(`/day/${today}`);
     expect(screen.queryByRole('link', { name: 'Día siguiente' })).toBeNull();
   });
 
   it('en otro día hay un botón para volver a hoy y el título es corto', async () => {
     const user = userEvent.setup();
     const past = addDays(today, -10);
-    const router = renderAt(`/dia/${past}`);
+    const router = renderAt(`/day/${past}`);
     // Título corto ("Sáb, 21 nov") para no solaparse con la racha.
     expect(
       await screen.findByRole('heading', { name: /^[A-ZÁÉÍÓÚ][a-záéíóú]{2}, \d{1,2} [a-z]{3,4}$/ }),
     ).toBeInTheDocument();
     const [headerToday] = screen.getAllByRole('link', { name: 'Hoy' });
     await user.click(headerToday!);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/dia/${today}`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/day/${today}`));
   });
 });
 
 describe('registros fuera de horario', () => {
   it('añade un extra con nombre y hora sin cambiar el progreso', async () => {
     const user = userEvent.setup();
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
     await user.click(await screen.findByRole('link', { name: /Añadir algo fuera de horario/ }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('Qué ha sido (opcional)'), 'Picoteo');
@@ -285,7 +285,7 @@ describe('comidas que aún no se han abierto', () => {
     vi.setSystemTime(new Date(y, m - 1, d, 10, 0));
     const slots = await listCurrentSlots(db, today);
     const comida = slots.find((s) => s.name === 'Comida')!;
-    renderAt(`/dia/${today}`);
+    renderAt(`/day/${today}`);
 
     expect(await screen.findByText('Podrás registrarla desde las 13:30')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^Comida/ })).toBeNull();
@@ -294,7 +294,7 @@ describe('comidas que aún no se han abierto', () => {
     expect(screen.getByRole('link', { name: /Desayuno/ })).toBeInTheDocument();
 
     // Entrando por enlace directo, el editor no deja registrar.
-    renderAt(`/dia/${today}/comida/${comida.id}`);
+    renderAt(`/day/${today}/meal/${comida.id}`);
     await waitFor(() =>
       expect(screen.getByRole('dialog')).toHaveTextContent('Podrás registrarla desde las 13:30'),
     );

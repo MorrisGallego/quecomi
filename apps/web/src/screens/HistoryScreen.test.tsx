@@ -51,7 +51,7 @@ describe('Historial', () => {
       extra: { name: 'Merienda fuera', time: '17:15' },
     });
 
-    const router = renderAt('/historial');
+    const router = renderAt('/history');
     expect(await screen.findByRole('heading', { name: 'Historial' })).toBeInTheDocument();
     const days = await screen.findAllByRole('region');
     expect(days.map((d) => within(d).getByRole('heading').textContent)).toEqual(['Hoy', 'Ayer']);
@@ -72,14 +72,14 @@ describe('Historial', () => {
     await user.click(screen.getByRole('link', { name: /Merienda fuera/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).toMatch(
-        new RegExp(`^/dia/${addDays(today, -1)}/comida/extra`),
+        new RegExp(`^/day/${addDays(today, -1)}/meal/extra`),
       ),
     );
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('sin registros invita a empezar', async () => {
-    renderAt('/historial');
+    renderAt('/history');
     expect(await screen.findByText(/Aún no has registrado ninguna comida/)).toBeInTheDocument();
   });
 });
@@ -91,9 +91,9 @@ describe('Exportar desde el historial', () => {
     await saveMeal(db, { date: today, slotId: slot!.id, description: 'Avena' });
     await saveMeal(db, { date: addDays(today, -10), slotId: slot!.id, description: 'Fuera' });
 
-    renderAt('/historial');
+    renderAt('/history');
     await user.click(await screen.findByRole('link', { name: 'Compartir' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Compartir con la nutricionista' });
+    const dialog = await screen.findByRole('dialog', { name: 'Compartir' });
     expect(await within(dialog).findByText(/1 de 35 comidas · 0 fotos/)).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('radio', { name: '14 días' }));
@@ -111,7 +111,7 @@ describe('Exportar desde el historial', () => {
 
   it('valida un rango personalizado', async () => {
     const user = userEvent.setup();
-    renderAt('/historial/exportar');
+    renderAt('/history/share');
     await user.click(await screen.findByRole('radio', { name: 'Fechas' }));
     const from = screen.getByLabelText('Desde');
     await user.clear(from);
@@ -123,9 +123,7 @@ describe('Exportar desde el historial', () => {
 
   it('la antigua ruta /exportar lleva a la hoja', async () => {
     const router = renderAt('/exportar');
-    expect(
-      await screen.findByRole('dialog', { name: 'Compartir con la nutricionista' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/historial/exportar');
+    expect(await screen.findByRole('dialog', { name: 'Compartir' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/history/share');
   });
 });

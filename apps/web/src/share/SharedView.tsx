@@ -49,11 +49,11 @@ function initialMode(): Mode {
   return window.matchMedia?.('(min-width: 1024px)').matches ? 'table' : 'days';
 }
 
-/** Id del enlace a partir de la ruta `/compartido/<id>`. */
+/** Id del enlace a partir de la ruta `/shared/<id>`. */
 const idFromPath = (path: string) => decodeURIComponent(path.split('/')[2] ?? '');
 
 /**
- * Página de solo lectura que abre la nutricionista: `/compartido/<id>#<clave>`.
+ * Página de solo lectura que abre la nutricionista: `/shared/<id>#<clave>`.
  * No usa la base de datos del navegador ni la sincronización: descarga la copia
  * cifrada, la descifra aquí con la clave del fragmento y la muestra.
  */

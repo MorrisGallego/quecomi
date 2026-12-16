@@ -100,7 +100,7 @@ export async function decodeShare(bytes: Uint8Array, key: string): Promise<Share
   return { createdAt: header.createdAt, report: header.report, photos };
 }
 
-/** `https://…/compartido/<id>#<clave>`: el fragmento no llega nunca al servidor. */
+/** `https://…/shared/<id>#<clave>`: el fragmento no llega nunca al servidor. */
 export function shareUrl(id: string, key: string, origin = window.location.origin): string {
-  return `${origin}/compartido/${id}#${key}`;
+  return `${origin}/shared/${id}#${key}`;
 }

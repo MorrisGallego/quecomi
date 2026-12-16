@@ -67,7 +67,7 @@ describe('texto de los avisos', () => {
     expect(composeNotification('b', day)).toEqual({
       title: 'Merienda',
       body: '¿Qué has tomado? Toca para registrarlo.',
-      url: '/dia/2026-11-30/comida/b',
+      url: '/day/2026-11-30/meal/b',
       tag: 'slot-b-2026-11-30',
     });
   });

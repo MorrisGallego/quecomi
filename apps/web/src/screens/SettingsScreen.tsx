@@ -42,7 +42,7 @@ export function SettingsScreen() {
               </h2>
               {slots && slots.length < MAX_SLOTS && (
                 <Link
-                  to="comida/nueva"
+                  to="meal/new"
                   className="-mr-2 flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-accent active:bg-neutral-bg"
                 >
                   <Plus size={16} aria-hidden /> Añadir
@@ -53,7 +53,7 @@ export function SettingsScreen() {
               {slots?.map((s) => (
                 <li key={s.id} className="flex items-center gap-2 pr-3">
                   <Link
-                    to={`comida/${s.id}`}
+                    to={`meal/${s.id}`}
                     className="flex min-w-0 flex-1 items-center gap-2 py-3 pl-3 active:bg-neutral-bg"
                   >
                     <span className="w-12 shrink-0 text-sm tabular-nums text-ink-muted">

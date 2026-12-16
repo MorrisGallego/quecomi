@@ -9,11 +9,11 @@ import { useDb } from '../db/DbContext';
 import { createSlot, MAX_SLOT_NAME, retireSlot, updateSlot } from '../db/repo';
 import { useNow } from '../lib/useToday';
 
-/** Hoja para crear (`/ajustes/comida/nueva`) o editar una franja. */
+/** Hoja para crear (`/settings/meal/new`) o editar una franja. */
 export function SlotEditor() {
   const { slotId } = useParams();
   const db = useDb();
-  const close = useCloseTo('/ajustes');
+  const close = useCloseTo('/settings');
   const isNew = !slotId;
   const slot = useLiveQuery(
     async () => (slotId ? ((await db.slots.get(slotId)) ?? null) : null),

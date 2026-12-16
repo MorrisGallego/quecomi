@@ -55,7 +55,7 @@ self.addEventListener('push', (event) => {
         text = {
           title: 'Diario de comidas',
           body: 'Toca para registrar tus comidas.',
-          url: `/dia/${date}`,
+          url: `/day/${date}`,
           tag: 'fallback',
         };
       }

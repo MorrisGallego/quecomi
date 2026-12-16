@@ -18,13 +18,13 @@ import {
 import { ApiError, NetworkError } from '../sync/api';
 import { useSync } from '../sync/SyncContext';
 
-type Mode = 'crear' | 'entrar' | 'recuperar' | 'cambiar' | 'borrar';
+type Mode = 'register' | 'login' | 'recover' | 'change-password' | 'delete';
 const TITLES: Record<Mode, string> = {
-  crear: 'Crear cuenta',
-  entrar: 'Entrar',
-  recuperar: 'Recuperar acceso',
-  cambiar: 'Cambiar contraseña',
-  borrar: 'Borrar cuenta del servidor',
+  register: 'Crear cuenta',
+  login: 'Entrar',
+  recover: 'Recuperar acceso',
+  'change-password': 'Cambiar contraseña',
+  delete: 'Borrar cuenta del servidor',
 };
 
 const inputCls = 'h-11 w-full rounded-lg border border-line bg-page px-3 text-base';
@@ -41,11 +41,11 @@ function errorText(err: unknown): string {
   return 'Algo ha fallado.';
 }
 
-/** Hoja de cuenta: `/ajustes/cuenta/:modo`. */
+/** Hoja de cuenta: `/settings/account/:mode`. */
 export function AccountSheet() {
-  const { mode = 'entrar' } = useParams();
-  const close = useCloseTo('/ajustes');
-  const m = (mode in TITLES ? mode : 'entrar') as Mode;
+  const { mode = 'login' } = useParams();
+  const close = useCloseTo('/settings');
+  const m = (mode in TITLES ? mode : 'login') as Mode;
   return (
     <Sheet labelledBy="account-title" onClose={close}>
       <div className="mb-4 flex items-center justify-between">
@@ -94,7 +94,7 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
 
   if (!manager || account === undefined) return null;
   const api = manager.api;
-  const username = f.user || (mode === 'entrar' ? (account?.username ?? '') : '');
+  const username = f.user || (mode === 'login' ? (account?.username ?? '') : '');
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setF((s) => ({ ...s, [k]: e.target.value }));
@@ -125,25 +125,25 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
     e.preventDefault();
     void run(async () => {
       switch (mode) {
-        case 'crear': {
+        case 'register': {
           validateUsername(f.user);
           validateNewPassword(f.pw, f.pw2);
           const { recoveryKey } = await signUp(db, api, f.user, f.pw);
           setRecoveryKey(recoveryKey);
           return;
         }
-        case 'entrar':
+        case 'login':
           await signIn(db, api, username, f.pw);
           return finish();
-        case 'recuperar':
+        case 'recover':
           validateNewPassword(f.pw, f.pw2);
           await recoverAccount(db, api, f.user, f.recovery, f.pw);
           return finish();
-        case 'cambiar':
+        case 'change-password':
           validateNewPassword(f.pw, f.pw2);
           await changeAccountPassword(db, api, f.current, f.pw);
           return onDone();
-        case 'borrar':
+        case 'delete':
           await deleteRemoteAccount(db, api, f.current);
           return onDone();
       }
@@ -153,7 +153,7 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
   const newPasswordFields = (
     <>
       <Field
-        label={mode === 'crear' ? 'Contraseña' : 'Contraseña nueva'}
+        label={mode === 'register' ? 'Contraseña' : 'Contraseña nueva'}
         type="password"
         autoComplete="new-password"
         value={f.pw}
@@ -171,30 +171,30 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
   );
 
   const submitLabel: Record<Mode, string> = {
-    crear: 'Crear cuenta',
-    entrar: 'Entrar',
-    recuperar: 'Cambiar contraseña y entrar',
-    cambiar: 'Cambiar contraseña',
-    borrar: 'Borrar cuenta del servidor',
+    register: 'Crear cuenta',
+    login: 'Entrar',
+    recover: 'Cambiar contraseña y entrar',
+    'change-password': 'Cambiar contraseña',
+    delete: 'Borrar cuenta del servidor',
   };
-  const busyLabel = mode === 'crear' ? 'Generando claves…' : 'Comprobando…';
+  const busyLabel = mode === 'register' ? 'Generando claves…' : 'Comprobando…';
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
-      {mode === 'crear' && (
+      {mode === 'register' && (
         <Note>
           Tu contraseña cifra los datos en este dispositivo y nunca se envía. Si la olvidas, solo
           podrás recuperar los datos con la clave de recuperación que verás a continuación.
         </Note>
       )}
-      {mode === 'borrar' && (
+      {mode === 'delete' && (
         <Note warn>
           Se borrarán del servidor todos tus datos y fotos cifrados. En este dispositivo se
           conservan. No se puede deshacer.
         </Note>
       )}
 
-      {(mode === 'crear' || mode === 'entrar' || mode === 'recuperar') && (
+      {(mode === 'register' || mode === 'login' || mode === 'recover') && (
         <Field
           label="Usuario"
           autoComplete="username"
@@ -202,10 +202,10 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
           spellCheck={false}
           value={username}
           onChange={set('user')}
-          hint={mode === 'crear' ? 'No uses tu nombre real ni tu correo.' : undefined}
+          hint={mode === 'register' ? 'No uses tu nombre real ni tu correo.' : undefined}
         />
       )}
-      {mode === 'entrar' && (
+      {mode === 'login' && (
         <Field
           label="Contraseña"
           type="password"
@@ -214,7 +214,7 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
           onChange={set('pw')}
         />
       )}
-      {mode === 'recuperar' && (
+      {mode === 'recover' && (
         <Field
           label="Clave de recuperación"
           autoCapitalize="characters"
@@ -226,16 +226,17 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
           className={`${inputCls} font-mono text-sm`}
         />
       )}
-      {(mode === 'cambiar' || mode === 'borrar') && (
+      {(mode === 'change-password' || mode === 'delete') && (
         <Field
-          label={mode === 'cambiar' ? 'Contraseña actual' : 'Tu contraseña'}
+          label={mode === 'change-password' ? 'Contraseña actual' : 'Tu contraseña'}
           type="password"
           autoComplete="current-password"
           value={f.current}
           onChange={set('current')}
         />
       )}
-      {(mode === 'crear' || mode === 'recuperar' || mode === 'cambiar') && newPasswordFields}
+      {(mode === 'register' || mode === 'recover' || mode === 'change-password') &&
+        newPasswordFields}
 
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -243,14 +244,14 @@ function AccountForm({ mode, onDone }: { mode: Mode; onDone: () => void }) {
         </p>
       )}
 
-      <button type="submit" disabled={busy} className={mode === 'borrar' ? dangerCls : primaryCls}>
+      <button type="submit" disabled={busy} className={mode === 'delete' ? dangerCls : primaryCls}>
         {busy && <LoaderCircle size={18} className="animate-spin" aria-hidden />}
         {busy ? busyLabel : submitLabel[mode]}
       </button>
 
-      {mode === 'entrar' && (
+      {mode === 'login' && (
         <p className="text-center text-sm">
-          <Link to="../recuperar" relative="path" replace className="text-accent">
+          <Link to="../recover" relative="path" replace className="text-accent">
             ¿Has olvidado la contraseña?
           </Link>
         </p>

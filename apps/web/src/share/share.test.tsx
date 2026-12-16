@@ -84,8 +84,8 @@ describe('enlace para la nutricionista', () => {
       ateOut: true,
     });
 
-    const app = renderAt('/historial/exportar');
-    const dialog = await screen.findByRole('dialog', { name: 'Compartir con la nutricionista' });
+    const app = renderAt('/history/share');
+    const dialog = await screen.findByRole('dialog', { name: 'Compartir' });
     await user.click(within(dialog).getByRole('radio', { name: /Enlace/ }));
     await user.click(within(dialog).getByRole('radio', { name: '1 mes' }));
     await user.click(await within(dialog).findByRole('button', { name: /Crear enlace/ }));
@@ -94,7 +94,7 @@ describe('enlace para la nutricionista', () => {
       name: /Enlace de/,
     });
     const url = new URL(input.value);
-    expect(url.pathname).toMatch(/^\/compartido\/share-id-/);
+    expect(url.pathname).toMatch(/^\/shared\/share-id-/);
     expect(url.hash.length).toBeGreaterThan(40);
     // La clave no viaja al servidor: solo el id.
     for (const [req] of server.fetchMock.mock.calls) expect(req).not.toContain(url.hash.slice(1));
@@ -119,8 +119,8 @@ describe('enlace para la nutricionista', () => {
     view.unmount();
 
     // Revocarlo lo borra del servidor y de la lista.
-    renderAt('/historial/exportar');
-    const again = await screen.findByRole('dialog', { name: 'Compartir con la nutricionista' });
+    renderAt('/history/share');
+    const again = await screen.findByRole('dialog', { name: 'Compartir' });
     await user.click(within(again).getByRole('radio', { name: /Enlace/ }));
     await user.click(await within(again).findByRole('button', { name: /Revocar el enlace/ }));
     await waitFor(() => expect(server.shares.size).toBe(0));
@@ -133,7 +133,7 @@ describe('enlace para la nutricionista', () => {
   });
 
   it('sin la clave del enlace avisa de que está incompleto', async () => {
-    render(<SharedView path="/compartido/share-id-0000000001" hash="" />);
+    render(<SharedView path="/shared/share-id-0000000001" hash="" />);
     expect(await screen.findByRole('alert')).toHaveTextContent(/le falta una parte/);
     expect(server.fetchMock).not.toHaveBeenCalled();
   });

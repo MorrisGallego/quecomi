@@ -30,13 +30,17 @@ const PRESETS: { id: Preset; label: string }[] = [
 const PRESET_DAYS: Record<Exclude<Preset, 'custom'>, number> = { week: 7, twoWeeks: 14, month: 30 };
 const MAX_DAYS = 92;
 
-/** PDF (detallado o tabla) o un enlace web de solo lectura que caduca. */
-type Format = ReportLayout | 'link';
+/** Un PDF (detallado o en tabla) o un enlace web de solo lectura que caduca. */
+type Format = 'pdf' | 'link';
 
-const LAYOUTS: { id: Format; label: string; hint: string }[] = [
-  { id: 'detailed', label: 'PDF detallado', hint: 'Un bloque por día, con fotos' },
-  { id: 'table', label: 'PDF en tabla', hint: 'Una fila por día' },
+const FORMATS: { id: Format; label: string; hint: string }[] = [
+  { id: 'pdf', label: 'PDF', hint: 'Un archivo para descargar o enviar' },
   { id: 'link', label: 'Enlace', hint: 'Se abre en el navegador y caduca' },
+];
+
+const LAYOUTS: { id: ReportLayout; label: string; hint: string }[] = [
+  { id: 'detailed', label: 'Detallado', hint: 'Un bloque por día, con fotos.' },
+  { id: 'table', label: 'Tabla', hint: 'Una fila por día, varias semanas por hoja. Sin fotos.' },
 ];
 
 const OPTION_LABELS: { key: keyof ReportOptions; label: string }[] = [
@@ -48,14 +52,14 @@ const OPTION_LABELS: { key: keyof ReportOptions; label: string }[] = [
 
 const dayShort = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric' });
 
-/** Hoja para compartir el diario con la nutricionista (PDF o enlace): `/historial/exportar`. */
+/** Hoja para compartir el diario con la nutricionista (PDF o enlace): `/history/share`. */
 export function ExportSheet() {
-  const close = useCloseTo('/historial');
+  const close = useCloseTo('/history');
   return (
     <Sheet labelledBy="export-title" onClose={close}>
       <div className="mb-3 flex items-center justify-between">
         <h2 id="export-title" className="text-base font-medium">
-          Compartir con la nutricionista
+          Compartir
         </h2>
         <button
           type="button"
@@ -79,7 +83,8 @@ function ExportForm() {
 
   const [preset, setPreset] = useState<Preset>('week');
   const [custom, setCustom] = useState({ from: addDays(today, -6), to: today });
-  const [layout, setLayout] = useState<Format>('detailed');
+  const [format, setFormat] = useState<Format>('pdf');
+  const [layout, setLayout] = useState<ReportLayout>('detailed');
   const [options, setOptions] = useState(DEFAULT_REPORT_OPTIONS);
   const [pdf, setPdf] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,7 +115,7 @@ function ExportForm() {
   useEffect(() => {
     setPdf(null);
     setError('');
-  }, [from, to, options, layout]);
+  }, [from, to, options, layout, format]);
 
   const generate = async () => {
     if (!report) return;
@@ -125,7 +130,7 @@ function ExportForm() {
               return photo && !photo.deleted ? photoToPdfImage(photo.blob) : null;
             });
       setPdf(
-        new File([blob], reportFileName(report, layout === 'table' ? 'table' : 'detailed'), {
+        new File([blob], reportFileName(report, layout), {
           type: 'application/pdf',
         }),
       );
@@ -154,28 +159,59 @@ function ExportForm() {
         <h3 id="layout-title" className="mb-2 text-sm text-ink-muted">
           Formato
         </h3>
-        <fieldset aria-labelledby="layout-title" className="mb-3 grid grid-cols-3 gap-1.5">
-          {LAYOUTS.map((l) => (
+        <fieldset aria-labelledby="layout-title" className="mb-3 grid grid-cols-2 gap-1.5">
+          {FORMATS.map((f) => (
             <label
-              key={l.id}
+              key={f.id}
               className={`relative flex cursor-pointer flex-col rounded-lg border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-accent ${
-                layout === l.id ? 'border-accent bg-accent-bg text-accent' : 'border-line'
+                format === f.id ? 'border-accent bg-accent-bg text-accent' : 'border-line'
               }`}
             >
               <input
                 type="radio"
-                name="layout"
-                value={l.id}
-                checked={layout === l.id}
-                onChange={() => setLayout(l.id)}
+                name="format"
+                value={f.id}
+                checked={format === f.id}
+                onChange={() => setFormat(f.id)}
                 className="sr-only"
               />
-              <span className="text-sm font-medium">{l.label}</span>
+              <span className="text-sm font-medium">{f.label}</span>
               {/* Seleccionado, hereda el color de acento (el gris no contrasta sobre ese fondo). */}
-              <span className={`text-xs ${layout === l.id ? '' : 'text-ink-muted'}`}>{l.hint}</span>
+              <span className={`text-xs ${format === f.id ? '' : 'text-ink-muted'}`}>{f.hint}</span>
             </label>
           ))}
         </fieldset>
+
+        {format === 'pdf' && (
+          <>
+            <h3 id="pdf-layout-title" className="mb-2 text-sm text-ink-muted">
+              Diseño del PDF
+            </h3>
+            <fieldset aria-labelledby="pdf-layout-title" className="grid grid-cols-2 gap-1.5">
+              {LAYOUTS.map((l) => (
+                <label
+                  key={l.id}
+                  className={`relative flex h-9 cursor-pointer items-center justify-center rounded-lg border text-sm has-focus-visible:outline-2 has-focus-visible:outline-accent ${
+                    layout === l.id ? 'border-accent bg-accent-bg text-accent' : 'border-line'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="layout"
+                    value={l.id}
+                    checked={layout === l.id}
+                    onChange={() => setLayout(l.id)}
+                    className="sr-only"
+                  />
+                  {l.label}
+                </label>
+              ))}
+            </fieldset>
+            <p className="mt-1.5 mb-3 text-xs text-ink-muted">
+              {LAYOUTS.find((l) => l.id === layout)?.hint}
+            </p>
+          </>
+        )}
 
         <h3 id="period-title" className="mb-2 text-sm text-ink-muted">
           Periodo
@@ -247,21 +283,21 @@ function ExportForm() {
 
         <div className="mt-2 divide-y divide-line border-t border-line">
           {/* La tabla no lleva fotos: esa opción solo aplica al formato detallado. */}
-          {OPTION_LABELS.filter(({ key }) => layout !== 'table' || key !== 'photos').map(
-            ({ key, label }) => {
-              const text = `Incluir ${label.toLowerCase()}`;
-              return (
-                <div key={key} className="flex items-center justify-between py-2.5">
-                  <span className="text-sm">{text}</span>
-                  <Switch
-                    label={text}
-                    checked={options[key]}
-                    onChange={(v) => setOptions((o) => ({ ...o, [key]: v }))}
-                  />
-                </div>
-              );
-            },
-          )}
+          {OPTION_LABELS.filter(
+            ({ key }) => format !== 'pdf' || layout !== 'table' || key !== 'photos',
+          ).map(({ key, label }) => {
+            const text = `Incluir ${label.toLowerCase()}`;
+            return (
+              <div key={key} className="flex items-center justify-between py-2.5">
+                <span className="text-sm">{text}</span>
+                <Switch
+                  label={text}
+                  checked={options[key]}
+                  onChange={(v) => setOptions((o) => ({ ...o, [key]: v }))}
+                />
+              </div>
+            );
+          })}
         </div>
       </section>
 
@@ -295,7 +331,7 @@ function ExportForm() {
         </section>
       )}
 
-      {layout === 'link' ? (
+      {format === 'link' ? (
         <ShareLinkPanel report={report} />
       ) : (
         <div className="mt-5 flex flex-col gap-2">

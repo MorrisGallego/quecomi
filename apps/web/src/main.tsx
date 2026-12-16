@@ -15,7 +15,8 @@ import { SyncProvider } from './sync/SyncContext';
 const root = document.getElementById('root');
 if (!root) throw new Error('No se encontró #root');
 
-if (window.location.pathname.startsWith('/compartido/')) {
+// `/compartido/` es la ruta de los primeros enlaces, ya enviados.
+if (/^\/(shared|compartido)\//.test(window.location.pathname)) {
   // Enlace compartido (lo abre otra persona): solo lectura, sin base de datos
   // local, sincronización ni avisos.
   void import('./share/SharedView').then(({ SharedView }) =>

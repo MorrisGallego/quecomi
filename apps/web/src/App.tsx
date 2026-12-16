@@ -1,5 +1,11 @@
 import { toLocalDate } from '@diet/shared';
-import { createBrowserRouter, Navigate, type RouteObject, RouterProvider } from 'react-router';
+import {
+  createBrowserRouter,
+  Navigate,
+  type RouteObject,
+  RouterProvider,
+  useLocation,
+} from 'react-router';
 import { Layout } from './components/Layout';
 import { AccountSheet } from './screens/AccountSheet';
 import { DayScreen } from './screens/DayScreen';
@@ -16,36 +22,69 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <TodayRedirect /> },
       {
-        path: 'dia/:date',
+        path: 'day/:date',
         element: <DayScreen />,
         children: [
-          { path: 'comida/:slotId', element: <MealEditor /> },
+          { path: 'meal/:slotId', element: <MealEditor /> },
           { path: 'extra', element: <MealEditor newExtra /> },
         ],
       },
       {
-        path: 'historial',
+        path: 'history',
         element: <HistoryScreen />,
-        children: [{ path: 'exportar', element: <ExportSheet /> }],
+        children: [{ path: 'share', element: <ExportSheet /> }],
       },
-      // Antes la exportación era una pestaña propia.
-      { path: 'exportar', element: <Navigate to="/historial/exportar" replace /> },
       {
-        path: 'ajustes',
+        path: 'settings',
         element: <SettingsScreen />,
         children: [
-          { path: 'comida/nueva', element: <SlotEditor /> },
-          { path: 'cuenta/:mode', element: <AccountSheet /> },
-          { path: 'comida/:slotId', element: <SlotEditor /> },
+          { path: 'meal/new', element: <SlotEditor /> },
+          { path: 'account/:mode', element: <AccountSheet /> },
+          { path: 'meal/:slotId', element: <SlotEditor /> },
         ],
       },
+      // Rutas antiguas en español (marcadores, avisos ya enviados): a su equivalente.
+      ...['dia/*', 'historial/*', 'ajustes/*', 'exportar'].map((path) => ({
+        path,
+        element: <LegacyRedirect />,
+      })),
       { path: '*', element: <TodayRedirect /> },
     ],
   },
 ];
 
 function TodayRedirect() {
-  return <Navigate to={`/dia/${toLocalDate(new Date())}`} replace />;
+  return <Navigate to={`/day/${toLocalDate(new Date())}`} replace />;
+}
+
+const LEGACY_SEGMENTS: Record<string, string> = {
+  dia: 'day',
+  comida: 'meal',
+  nueva: 'new',
+  historial: 'history',
+  exportar: 'share',
+  ajustes: 'settings',
+  cuenta: 'account',
+  crear: 'register',
+  entrar: 'login',
+  recuperar: 'recover',
+  cambiar: 'change-password',
+  borrar: 'delete',
+};
+
+/** Traduce una ruta antigua (`/dia/2026-12-01/comida/x`) a la actual (`/day/2026-12-01/meal/x`). */
+export function legacyPath(path: string): string {
+  // Antes la exportación era una pestaña propia.
+  if (path.replace(/\/$/, '') === '/exportar') return '/history/share';
+  return path
+    .split('/')
+    .map((seg) => LEGACY_SEGMENTS[seg] ?? seg)
+    .join('/');
+}
+
+function LegacyRedirect() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={`${legacyPath(pathname)}${search}${hash}`} replace />;
 }
 
 const router = createBrowserRouter(routes);

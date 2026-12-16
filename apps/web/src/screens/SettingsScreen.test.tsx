@@ -42,7 +42,7 @@ function renderAt(path: string) {
 describe('Ajustes', () => {
   it('añade una comida que aparece en el día de hoy', async () => {
     const user = userEvent.setup();
-    const router = renderAt('/ajustes');
+    const router = renderAt('/settings');
 
     await user.click(await screen.findByRole('link', { name: /Añadir/ }));
     const dialog = await screen.findByRole('dialog');
@@ -56,7 +56,7 @@ describe('Ajustes', () => {
 
     expect(await screen.findByRole('link', { name: /Pre-entreno/ })).toBeInTheDocument();
 
-    await act(() => router.navigate(`/dia/${today}`));
+    await act(() => router.navigate(`/day/${today}`));
     expect(await screen.findByRole('heading', { name: 'Hoy' })).toBeInTheDocument();
     expect(
       await screen.findByRole('img', { name: '0 de 6 comidas registradas' }),
@@ -66,7 +66,7 @@ describe('Ajustes', () => {
 
   it('quita una comida tras confirmar', async () => {
     const user = userEvent.setup();
-    renderAt('/ajustes');
+    renderAt('/settings');
 
     await user.click(await screen.findByRole('link', { name: /Merienda/ }));
     const dialog = await screen.findByRole('dialog');
@@ -79,7 +79,7 @@ describe('Ajustes', () => {
 
   it('guarda el aviso por comida y el interruptor general', async () => {
     const user = userEvent.setup();
-    renderAt('/ajustes');
+    renderAt('/settings');
 
     await user.click(await screen.findByRole('switch', { name: 'Aviso de Cena' }));
     await user.click(screen.getByRole('switch', { name: 'Recordatorios' }));

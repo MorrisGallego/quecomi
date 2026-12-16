@@ -12,14 +12,14 @@ import { useObjectUrl } from '../lib/useObjectUrl';
 import { useNow } from '../lib/useToday';
 
 /**
- * Editor de una comida: `/dia/:date/comida/:slotId` (comida configurada o
- * extraordinaria ya creada) o `/dia/:date/extra` (extraordinaria nueva).
+ * Editor de una comida: `/day/:date/meal/:slotId` (comida configurada o
+ * extraordinaria ya creada) o `/day/:date/extra` (extraordinaria nueva).
  */
 export function MealEditor({ newExtra = false }: { newExtra?: boolean }) {
   const params = useParams();
   const date = params.date ?? '';
   const db = useDb();
-  const close = useCloseTo(`/dia/${date}`);
+  const close = useCloseTo(`/day/${date}`);
   // El id de un extraordinario nuevo se fija al abrir (estable mientras se edita).
   const [freshId] = useState(newExtraSlotId);
   const slotId = newExtra ? freshId : (params.slotId ?? '');

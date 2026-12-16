@@ -19,7 +19,7 @@ afterEach(async () => {
 
 function renderSettings(api = fakeApi()) {
   const manager = new SyncManager(db, api);
-  const router = createMemoryRouter(routes, { initialEntries: ['/ajustes'] });
+  const router = createMemoryRouter(routes, { initialEntries: ['/settings'] });
   render(
     <DbProvider db={db}>
       <SyncProvider manager={manager}>
@@ -76,7 +76,7 @@ describe('Cuenta y sincronización', () => {
     expect(await d.findByRole('alert', {}, { timeout: 15_000 })).toHaveTextContent('incorrectos');
     expect(d.getByRole('link', { name: '¿Has olvidado la contraseña?' })).toHaveAttribute(
       'href',
-      '/ajustes/cuenta/recuperar',
+      '/settings/account/recover',
     );
   }, 30_000);
 });

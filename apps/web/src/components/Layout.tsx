@@ -14,18 +14,18 @@ export function Layout() {
   const { pathname } = useLocation();
   const items: NavItem[] = [
     {
-      to: `/dia/${toLocalDate(new Date())}`,
+      to: `/day/${toLocalDate(new Date())}`,
       label: 'Hoy',
       Icon: House,
-      match: (p) => p.startsWith('/dia/'),
+      match: (p) => p.startsWith('/day/'),
     },
     {
-      to: '/historial',
+      to: '/history',
       label: 'Historial',
       Icon: History,
-      match: (p) => p.startsWith('/historial'),
+      match: (p) => p.startsWith('/history'),
     },
-    { to: '/ajustes', label: 'Ajustes', Icon: Settings, match: (p) => p.startsWith('/ajustes') },
+    { to: '/settings', label: 'Ajustes', Icon: Settings, match: (p) => p.startsWith('/settings') },
   ];
 
   return (

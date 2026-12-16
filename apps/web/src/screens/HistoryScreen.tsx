@@ -55,7 +55,7 @@ export function HistoryScreen() {
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-xl font-medium">Historial</h1>
         <Link
-          to="exportar"
+          to="share"
           className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-sm font-medium active:bg-neutral-bg"
         >
           <Share2 size={16} aria-hidden /> Compartir
@@ -88,7 +88,7 @@ export function HistoryScreen() {
           ) : (
             <>
               Aún no has registrado ninguna comida.{' '}
-              <Link to={`/dia/${today}`} className="font-medium text-accent">
+              <Link to={`/day/${today}`} className="font-medium text-accent">
                 Ir a hoy
               </Link>
             </>
@@ -103,7 +103,7 @@ export function HistoryScreen() {
           <section key={date} aria-labelledby={`h-${date}`} className="mb-4">
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <h2 id={`h-${date}`} className="text-sm font-medium">
-                <Link to={`/dia/${date}`} className="active:text-accent">
+                <Link to={`/day/${date}`} className="active:text-accent">
                   {title}
                   {date.slice(0, 4) !== year && ` ${date.slice(0, 4)}`}
                 </Link>
@@ -155,7 +155,7 @@ function HistoryRow({ date, item }: { date: string; item: HistoryItem }) {
   const extra = isExtraSlotId(entry.slotId);
   return (
     <Link
-      to={`/dia/${date}/comida/${encodeURIComponent(entry.slotId)}`}
+      to={`/day/${date}/meal/${encodeURIComponent(entry.slotId)}`}
       aria-label={`${name}, ${time}, ${longLabel(date)}${entry.ateOut ? ', fuera de casa' : ''}: ${entry.description || 'foto sin descripción'}`}
       className="flex h-full items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg md:hover:bg-neutral-bg"
     >

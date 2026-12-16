@@ -78,13 +78,13 @@ export function SyncSection() {
           </p>
           <div className="mt-3 flex gap-2">
             <Link
-              to="cuenta/entrar"
+              to="account/login"
               className="flex h-10 flex-1 items-center justify-center rounded-lg border border-line active:bg-neutral-bg"
             >
               Ya tengo cuenta
             </Link>
             <Link
-              to="cuenta/crear"
+              to="account/register"
               className="flex h-10 flex-1 items-center justify-center rounded-lg bg-primary font-medium text-on-primary"
             >
               Crear cuenta
@@ -101,7 +101,7 @@ export function SyncSection() {
             </div>
             {status.phase === 'needsLogin' ? (
               <Link
-                to="cuenta/entrar"
+                to="account/login"
                 className="rounded-lg bg-primary px-3 py-1.5 font-medium text-on-primary"
               >
                 Entrar
@@ -118,7 +118,7 @@ export function SyncSection() {
               </button>
             )}
           </div>
-          <Link to="cuenta/cambiar" className={rowCls}>
+          <Link to="account/change-password" className={rowCls}>
             <KeyRound size={16} className="text-ink-muted" aria-hidden /> Cambiar contraseña
           </Link>
           {confirmLogout ? (
@@ -151,7 +151,7 @@ export function SyncSection() {
               dispositivo
             </button>
           )}
-          <Link to="cuenta/borrar" className={`${rowCls} text-danger`}>
+          <Link to="account/delete" className={`${rowCls} text-danger`}>
             <Trash2 size={16} aria-hidden /> Borrar la cuenta del servidor
           </Link>
         </div>

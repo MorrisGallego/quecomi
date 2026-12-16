@@ -80,7 +80,7 @@ export function composeNotification(
   day: DaySnapshot,
   test = false,
 ): NotificationText {
-  const url = `/dia/${day.date}`;
+  const url = `/day/${day.date}`;
   if (test) {
     return {
       title: 'Avisos activados',
@@ -130,7 +130,7 @@ export function composeNotification(
   return {
     title: slot.name,
     body: '¿Qué has tomado? Toca para registrarlo.',
-    url: `${url}/comida/${slot.id}`,
+    url: `${url}/meal/${slot.id}`,
     tag: `slot-${slot.id}-${day.date}`,
   };
 }

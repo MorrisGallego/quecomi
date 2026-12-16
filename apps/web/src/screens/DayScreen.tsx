@@ -72,7 +72,7 @@ export function DayScreen() {
       const index = Math.round(el.scrollLeft / width);
       if (Math.abs(el.scrollLeft - index * width) > 2) return;
       const target = daysRef.current[index];
-      if (index !== 1 && target) navigate(`/dia/${target}`, { replace: true });
+      if (index !== 1 && target) navigate(`/day/${target}`, { replace: true });
     };
     // `scrollend` donde exista; si no, cuando deja de haber eventos de scroll.
     const onScroll = () => {
@@ -94,7 +94,7 @@ export function DayScreen() {
   }, [navigate, valid]);
 
   // Días no válidos o futuros: no se puede registrar nada todavía.
-  if (!valid) return <Navigate to={`/dia/${today}`} replace />;
+  if (!valid) return <Navigate to={`/day/${today}`} replace />;
 
   /** Flechas: desplazan la tira con animación; sin ella (o sin tira), navegan sin más. */
   const step = (delta: -1 | 1) => (e: MouseEvent) => {
@@ -131,7 +131,7 @@ export function DayScreen() {
                 onToggleCalendar={() => setCalendarOpen((o) => !o)}
                 onSelectDay={(day) => {
                   setCalendarOpen(false);
-                  if (day !== date) navigate(`/dia/${day}`, { replace: true });
+                  if (day !== date) navigate(`/day/${day}`, { replace: true });
                 }}
                 onStep={step}
               />
@@ -178,7 +178,7 @@ function DayPane({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center">
             <Link
-              to={`/dia/${addDays(date, -1)}`}
+              to={`/day/${addDays(date, -1)}`}
               replace
               onClick={onStep(-1)}
               aria-label="Día anterior"
@@ -207,7 +207,7 @@ function DayPane({
               </span>
             ) : (
               <Link
-                to={`/dia/${addDays(date, 1)}`}
+                to={`/day/${addDays(date, 1)}`}
                 replace
                 onClick={onStep(1)}
                 aria-label="Día siguiente"
@@ -221,7 +221,7 @@ function DayPane({
             <p className="min-w-0 truncate text-xs text-ink-muted">{daySubtitle(date, today)}</p>
             {!isToday && (
               <Link
-                to={`/dia/${today}`}
+                to={`/day/${today}`}
                 replace
                 className="flex shrink-0 items-center gap-1 rounded-full bg-accent-bg px-2 py-0.5 text-xs font-medium text-accent"
               >
@@ -271,7 +271,7 @@ function DayPane({
               )}
             </ul>
             <Link
-              to={`/dia/${date}/extra`}
+              to={`/day/${date}/extra`}
               className="mt-2 flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-line text-sm text-ink-muted active:bg-neutral-bg md:hover:bg-neutral-bg"
             >
               <Plus size={16} aria-hidden /> Añadir algo fuera de horario
@@ -302,7 +302,7 @@ function mergeByTime(slots: MealSlot[], extras: MealEntry[]): ListItem[] {
 function ExtraCard({ date, entry }: { date: LocalDate; entry: MealEntry }) {
   return (
     <Link
-      to={`/dia/${date}/comida/${encodeURIComponent(entry.slotId)}`}
+      to={`/day/${date}/meal/${encodeURIComponent(entry.slotId)}`}
       className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg md:hover:bg-neutral-bg"
     >
       <MealThumb entry={entry} fallback={<Sparkles size={20} aria-hidden />} />
@@ -365,7 +365,7 @@ function MealCard({
 
   return (
     <Link
-      to={`/dia/${date}/comida/${slot.id}`}
+      to={`/day/${date}/meal/${slot.id}`}
       className="flex items-center gap-3 rounded-xl border border-line bg-card p-2.5 active:bg-neutral-bg md:hover:bg-neutral-bg"
     >
       <MealThumb
